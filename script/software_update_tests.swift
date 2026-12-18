@@ -383,6 +383,59 @@ struct SoftwareUpdateTestRunner {
             let restoreStatus = try runInstaller(target: installed, source: replacement, cleanup: restoreCleanup, marker: root.appendingPathComponent("marker-restore.txt"), failAfterBackup: true)
             let restored = try String(contentsOf: installed.appendingPathComponent("Contents/generation.txt"), encoding: .utf8)
             expect(restoreStatus != 0 && restored == "old-again", "替换失败时恢复原来的应用")
+
+            let brewHome = root.appendingPathComponent("brew-home", isDirectory: true)
+            let brewCaskroom = root.appendingPathComponent("brew-caskroom", isDirectory: true)
+            let userAppsApp = brewHome.appendingPathComponent("Applications/QuickDoc.app", isDirectory: true)
+            let systemAppsApp = URL(fileURLWithPath: "/Applications/QuickDoc.app", isDirectory: true)
+            let debugBuildApp = root.appendingPathComponent("build/Debug/QuickDoc.app", isDirectory: true)
+            let caskApp = brewCaskroom.appendingPathComponent("quickdoc/1.8.4/QuickDoc.app", isDirectory: true)
+
+            expect(
+                !HomebrewCaskInstallation.isManagedByHomebrew(
+                    bundleURL: systemAppsApp,
+                    caskroomRoots: [brewCaskroom.path],
+                    homeDirectoryURL: brewHome
+                ),
+                "没有 Caskroom 元数据时不判定为 Homebrew 安装"
+            )
+
+            try FileManager.default.createDirectory(
+                at: brewCaskroom.appendingPathComponent("quickdoc/.metadata/1.8.4", isDirectory: true),
+                withIntermediateDirectories: true
+            )
+            expect(
+                HomebrewCaskInstallation.isManagedByHomebrew(
+                    bundleURL: systemAppsApp,
+                    caskroomRoots: [brewCaskroom.path],
+                    homeDirectoryURL: brewHome
+                ),
+                "标准 /Applications 且存在 Caskroom 元数据时识别为 Homebrew 安装"
+            )
+            expect(
+                HomebrewCaskInstallation.isManagedByHomebrew(
+                    bundleURL: userAppsApp,
+                    caskroomRoots: [brewCaskroom.path],
+                    homeDirectoryURL: brewHome
+                ),
+                "用户 ~/Applications 且存在 Caskroom 元数据时识别为 Homebrew 安装"
+            )
+            expect(
+                HomebrewCaskInstallation.isManagedByHomebrew(
+                    bundleURL: caskApp,
+                    caskroomRoots: [brewCaskroom.path],
+                    homeDirectoryURL: brewHome
+                ),
+                "直接从 Caskroom 目录运行时识别为 Homebrew 安装"
+            )
+            expect(
+                !HomebrewCaskInstallation.isManagedByHomebrew(
+                    bundleURL: debugBuildApp,
+                    caskroomRoots: [brewCaskroom.path],
+                    homeDirectoryURL: brewHome
+                ),
+                "本地调试产物目录不被误判为 Homebrew 安装"
+            )
         } catch {
             expect(false, "隔离测试没有跑完：\(error.localizedDescription)")
         }

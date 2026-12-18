@@ -252,9 +252,39 @@ v1.8.0 内置支持：
 
 ## 安装方式
 
-最简单的方式是从 GitHub Releases 下载最新的 `QuickDoc-<version>.dmg`，打开后把 `QuickDoc.app` 拖到 `Applications`。
+### 方式一：通过 Homebrew 安装
 
-然后：
+```bash
+brew tap SkyImplied/tap
+brew install --cask quickdoc
+```
+
+也可以用一条命令直接安装：
+
+```bash
+brew install --cask SkyImplied/tap/quickdoc
+```
+
+> 使用 Homebrew 7 及以上版本时，首次从第三方 tap 安装可能需要先信任仓库：`brew trust skyimplied/tap`。
+
+常用管理命令：
+
+```bash
+# 升级（也会随常规 brew upgrade 一起升级）
+brew upgrade --cask quickdoc
+
+# 卸载应用
+brew uninstall --cask quickdoc
+
+# 卸载并一并清除本地配置与扩展数据
+brew uninstall --cask --zap quickdoc
+```
+
+### 方式二：下载 DMG 手动安装
+
+从 GitHub Releases 下载最新的 `QuickDoc-<version>.dmg`，打开后把 `QuickDoc.app` 拖到 `Applications`。
+
+安装完成后：
 
 1. 打开 `QuickDoc.app`
 2. 进入 `权限与扩展` 页面，或点击 `打开扩展设置`

@@ -357,6 +357,13 @@ ROWS = [
     ("文件提供程序", "File Provider", "檔案提供者", "ファイルプロバイダ"),
     ("系统服务", "System Services", "系統服務", "システムサービス"),
     ("标记、创建 PDF、转换图像", "Markup, Create PDF, Convert Image", "標示、製作 PDF、轉換影像", "マークアップ、PDF を作成、イメージを変換"),
+    ("已复制 Homebrew 更新命令", "Homebrew Upgrade Command Copied", "已複製 Homebrew 更新指令", "Homebrew アップデートコマンドをコピーしました"),
+    ("已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。", "Copied to clipboard: %@\nRun this command in Terminal to upgrade QuickDoc.", "已複製到剪貼簿：%@\n請在終端機中執行該指令以升級 QuickDoc。", "クリップボードにコピーしました: %@\nターミナルでこのコマンドを実行して QuickDoc をアップデートしてください。"),
+    ("检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。", "QuickDoc appears to be installed via Homebrew. Running %@ in Terminal is recommended to keep Homebrew metadata in sync, or you can still update in-app.", "偵測到目前的 QuickDoc 是透過 Homebrew 安裝。建議在終端機執行 %@ 升級以保持版本記錄同步，也可以繼續在 App 內更新。", "この QuickDoc は Homebrew 経由でインストールされています。バージョン記録を同期させるため、ターミナルで %@ を実行して更新することをおすすめしますが、アプリ内で直接更新することもできます。"),
+    ("复制 Homebrew 命令", "Copy Homebrew Command", "複製 Homebrew 指令", "Homebrew コマンドをコピー"),
+    ("仍在应用内更新", "Update In-App Anyway", "仍在 App 內更新", "アプリ内で更新を続ける"),
+    ("当前由 Homebrew 管理，建议使用 %@ 升级。", "Managed by Homebrew. Upgrade with %@.", "目前由 Homebrew 管理，建議使用 %@ 升級。", "Homebrew で管理されています。%@ でアップデートすることをおすすめします。"),
+    ("复制命令", "Copy Command", "複製指令", "コマンドをコピー"),
 ]
 
 

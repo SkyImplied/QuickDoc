@@ -90,6 +90,50 @@ enum SoftwareUpdateCompletionStore {
     }
 }
 
+enum HomebrewCaskInstallation {
+    static let caskToken = "quickdoc"
+    static let upgradeCommand = "brew upgrade --cask quickdoc"
+    static let defaultCaskroomRoots = [
+        "/opt/homebrew/Caskroom",
+        "/usr/local/Caskroom"
+    ]
+
+    static func isManagedByHomebrew(
+        bundleURL: URL = Bundle.main.bundleURL,
+        caskroomRoots: [String] = defaultCaskroomRoots,
+        homeDirectoryURL: URL = FileManager.default.homeDirectoryForCurrentUser,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        let standardizedBundlePath = bundleURL.resolvingSymlinksInPath().standardizedFileURL.path
+        let standardInstallPaths = [
+            "/Applications/QuickDoc.app",
+            homeDirectoryURL
+                .appendingPathComponent("Applications/QuickDoc.app")
+                .resolvingSymlinksInPath()
+                .standardizedFileURL.path
+        ]
+
+        for root in caskroomRoots {
+            let caskDirectory = URL(fileURLWithPath: root, isDirectory: true)
+                .appendingPathComponent(caskToken, isDirectory: true)
+            let metadataDirectory = caskDirectory.appendingPathComponent(".metadata", isDirectory: true)
+            var isDirectory: ObjCBool = false
+            guard fileManager.fileExists(atPath: metadataDirectory.path, isDirectory: &isDirectory),
+                  isDirectory.boolValue else {
+                continue
+            }
+
+            let caskPrefix = caskDirectory.resolvingSymlinksInPath().standardizedFileURL.path + "/"
+            if standardInstallPaths.contains(standardizedBundlePath)
+                || standardizedBundlePath.hasPrefix(caskPrefix) {
+                return true
+            }
+        }
+
+        return false
+    }
+}
+
 struct TerminalApplicationOption: Identifiable, Equatable {
     let title: String
     let bundleIdentifier: String?

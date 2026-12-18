@@ -1,0 +1,80 @@
+name: Update Homebrew Tap
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish (for example: v1.8.4)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update-homebrew-tap:
+    if: github.event_name == 'workflow_dispatch' || (!github.event.release.draft && !github.event.release.prerelease)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check deploy key secret
+        env:
+          DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          if [ -z "$DEPLOY_KEY" ]; then
+            echo "::error::Missing HOMEBREW_TAP_DEPLOY_KEY secret. Add an SSH deploy key with write access to SkyImplied/homebrew-tap."
+            exit 1
+          fi
+
+      - name: Checkout QuickDoc
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag and download DMG
+        id: release
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-$EVENT_TAG}"
+          VERSION="${TAG#v}"
+          DMG_NAME="QuickDoc-${VERSION}.dmg"
+          DMG_URL="https://github.com/SkyImplied/QuickDoc/releases/download/${TAG}/${DMG_NAME}"
+
+          echo "Resolving ${DMG_URL}"
+          curl -fsSL "$DMG_URL" -o "/tmp/${DMG_NAME}"
+          SHA256="$(sha256sum "/tmp/${DMG_NAME}" | awk '{print $1}')"
+          rm -f "/tmp/${DMG_NAME}"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "sha256=${SHA256}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout homebrew-tap
+        uses: actions/checkout@v4
+        with:
+          repository: SkyImplied/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          path: homebrew-tap
+
+      - name: Update quickdoc cask
+        run: |
+          ./script/update_homebrew_tap.sh \
+            --version "${{ steps.release.outputs.version }}" \
+            --sha256 "${{ steps.release.outputs.sha256 }}" \
+            --cask-file "homebrew-tap/Casks/quickdoc.rb"
+
+      - name: Commit and push tap update
+        working-directory: homebrew-tap
+        run: |
+          set -euo pipefail
+          if git diff --quiet -- Casks/quickdoc.rb; then
+            echo "Casks/quickdoc.rb is already up to date."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/quickdoc.rb
+          git commit -m "Update quickdoc to ${{ steps.release.outputs.version }}"
+          git push origin HEAD:main

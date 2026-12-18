@@ -350,7 +350,14 @@
     "按类别": "按类别",
     "文件提供程序": "文件提供程序",
     "系统服务": "系统服务",
-    "标记、创建 PDF、转换图像": "标记、创建 PDF、转换图像"
+    "标记、创建 PDF、转换图像": "标记、创建 PDF、转换图像",
+    "已复制 Homebrew 更新命令": "已复制 Homebrew 更新命令",
+    "已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。": "已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。",
+    "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。": "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。",
+    "复制 Homebrew 命令": "复制 Homebrew 命令",
+    "仍在应用内更新": "仍在应用内更新",
+    "当前由 Homebrew 管理，建议使用 %@ 升级。": "当前由 Homebrew 管理，建议使用 %@ 升级。",
+    "复制命令": "复制命令"
   },
   "en": {
     "通用": "General",
@@ -703,7 +710,14 @@
     "按类别": "By Category",
     "文件提供程序": "File Provider",
     "系统服务": "System Services",
-    "标记、创建 PDF、转换图像": "Markup, Create PDF, Convert Image"
+    "标记、创建 PDF、转换图像": "Markup, Create PDF, Convert Image",
+    "已复制 Homebrew 更新命令": "Homebrew Upgrade Command Copied",
+    "已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。": "Copied to clipboard: %@\nRun this command in Terminal to upgrade QuickDoc.",
+    "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。": "QuickDoc appears to be installed via Homebrew. Running %@ in Terminal is recommended to keep Homebrew metadata in sync, or you can still update in-app.",
+    "复制 Homebrew 命令": "Copy Homebrew Command",
+    "仍在应用内更新": "Update In-App Anyway",
+    "当前由 Homebrew 管理，建议使用 %@ 升级。": "Managed by Homebrew. Upgrade with %@.",
+    "复制命令": "Copy Command"
   },
   "zh-Hant": {
     "通用": "一般",
@@ -1056,7 +1070,14 @@
     "按类别": "依類別",
     "文件提供程序": "檔案提供者",
     "系统服务": "系統服務",
-    "标记、创建 PDF、转换图像": "標示、製作 PDF、轉換影像"
+    "标记、创建 PDF、转换图像": "標示、製作 PDF、轉換影像",
+    "已复制 Homebrew 更新命令": "已複製 Homebrew 更新指令",
+    "已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。": "已複製到剪貼簿：%@\n請在終端機中執行該指令以升級 QuickDoc。",
+    "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。": "偵測到目前的 QuickDoc 是透過 Homebrew 安裝。建議在終端機執行 %@ 升級以保持版本記錄同步，也可以繼續在 App 內更新。",
+    "复制 Homebrew 命令": "複製 Homebrew 指令",
+    "仍在应用内更新": "仍在 App 內更新",
+    "当前由 Homebrew 管理，建议使用 %@ 升级。": "目前由 Homebrew 管理，建議使用 %@ 升級。",
+    "复制命令": "複製指令"
   },
   "ja": {
     "通用": "一般",
@@ -1409,6 +1430,13 @@
     "按类别": "カテゴリ別",
     "文件提供程序": "ファイルプロバイダ",
     "系统服务": "システムサービス",
-    "标记、创建 PDF、转换图像": "マークアップ、PDF を作成、イメージを変換"
+    "标记、创建 PDF、转换图像": "マークアップ、PDF を作成、イメージを変換",
+    "已复制 Homebrew 更新命令": "Homebrew アップデートコマンドをコピーしました",
+    "已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。": "クリップボードにコピーしました: %@\nターミナルでこのコマンドを実行して QuickDoc をアップデートしてください。",
+    "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。": "この QuickDoc は Homebrew 経由でインストールされています。バージョン記録を同期させるため、ターミナルで %@ を実行して更新することをおすすめしますが、アプリ内で直接更新することもできます。",
+    "复制 Homebrew 命令": "Homebrew コマンドをコピー",
+    "仍在应用内更新": "アプリ内で更新を続ける",
+    "当前由 Homebrew 管理，建议使用 %@ 升级。": "Homebrew で管理されています。%@ でアップデートすることをおすすめします。",
+    "复制命令": "コマンドをコピー"
   }
 }

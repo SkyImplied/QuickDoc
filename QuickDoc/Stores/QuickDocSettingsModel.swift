@@ -345,6 +345,24 @@ final class QuickDocSettingsModel: ObservableObject {
         softwareUpdateState.isWorking
     }
 
+    var isInstalledViaHomebrew: Bool {
+        HomebrewCaskInstallation.isManagedByHomebrew()
+    }
+
+    var homebrewUpgradeCommand: String {
+        HomebrewCaskInstallation.upgradeCommand
+    }
+
+    func copyHomebrewUpgradeCommand() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(homebrewUpgradeCommand, forType: .string)
+        showAlert(
+            title: L("已复制 Homebrew 更新命令"),
+            message: LF("已复制到剪贴板：%@\n请在终端中运行该命令升级 QuickDoc。", homebrewUpgradeCommand)
+        )
+    }
+
     var selectedTerminalApplicationURL: URL? {
         selectedTerminalApplication?.resolvedURL
             ?? Self.systemTerminalApplication.resolvedURL
@@ -868,9 +886,27 @@ final class QuickDocSettingsModel: ObservableObject {
     private func confirmSoftwareUpdate(version: String, releaseNotes: String) -> Bool {
         let alert = NSAlert()
         alert.messageText = LF("发现新版本 v%@", version)
-        alert.informativeText = L("是否下载新版本？下载并校验完成后，需要你在更新窗口点击“安装并重启应用”，QuickDoc 才会替换并重新打开。")
         alert.alertStyle = .informational
         alert.accessoryView = releaseNotesAccessoryView(version: version, releaseNotes: releaseNotes)
+
+        if isInstalledViaHomebrew {
+            alert.informativeText = LF(
+                "检测到当前 QuickDoc 通过 Homebrew 安装。建议在终端运行 %@ 升级以保持版本记录同步，也可以继续在应用内更新。",
+                homebrewUpgradeCommand
+            )
+            alert.addButton(withTitle: L("复制 Homebrew 命令"))
+            alert.addButton(withTitle: L("仍在应用内更新"))
+            alert.addButton(withTitle: L("暂不更新"))
+
+            let response = alert.runModal()
+            if response == .alertFirstButtonReturn {
+                copyHomebrewUpgradeCommand()
+                return false
+            }
+            return response == .alertSecondButtonReturn
+        }
+
+        alert.informativeText = L("是否下载新版本？下载并校验完成后，需要你在更新窗口点击“安装并重启应用”，QuickDoc 才会替换并重新打开。")
         alert.addButton(withTitle: L("确认更新"))
         alert.addButton(withTitle: L("暂不更新"))
         return alert.runModal() == .alertFirstButtonReturn

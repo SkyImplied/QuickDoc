@@ -252,9 +252,39 @@ If enabled in settings, `在终端中打开` and `复制当前路径` will appea
 
 ## Installation
 
-The simplest way is to download the latest `QuickDoc-<version>.dmg` from GitHub Releases, open it, and drag `QuickDoc.app` into `Applications`.
+### Option 1: Install via Homebrew
 
-Then:
+```bash
+brew tap SkyImplied/tap
+brew install --cask quickdoc
+```
+
+Or install in one command:
+
+```bash
+brew install --cask SkyImplied/tap/quickdoc
+```
+
+> On Homebrew 7+, Homebrew may prompt you to trust a third-party tap first (`brew trust skyimplied/tap`).
+
+Common Homebrew commands:
+
+```bash
+# Upgrade (also upgraded automatically by `brew upgrade`)
+brew upgrade --cask quickdoc
+
+# Uninstall
+brew uninstall --cask quickdoc
+
+# Uninstall and remove local settings and extension data
+brew uninstall --cask --zap quickdoc
+```
+
+### Option 2: Download the DMG
+
+Download the latest `QuickDoc-<version>.dmg` from GitHub Releases, open it, and drag `QuickDoc.app` into `Applications`.
+
+After installing:
 
 1. Open `QuickDoc.app`
 2. Go to `权限与扩展` or click `打开扩展设置`

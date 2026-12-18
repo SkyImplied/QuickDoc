@@ -37,6 +37,34 @@ struct SoftwareUpdateSettingsCard: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if model.isInstalledViaHomebrew {
+                    HStack(alignment: .center, spacing: 10) {
+                        Label {
+                            Text(LF("当前由 Homebrew 管理，建议使用 %@ 升级。", model.homebrewUpgradeCommand))
+                                .fixedSize(horizontal: false, vertical: true)
+                        } icon: {
+                            Image(systemName: "terminal")
+                        }
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                        Spacer(minLength: 8)
+
+                        Button(L("复制命令")) {
+                            model.copyHomebrewUpgradeCommand()
+                        }
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.accentColor.opacity(colorScheme == .dark ? 0.12 : 0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(Color.accentColor.opacity(colorScheme == .dark ? 0.25 : 0.18), lineWidth: 1)
+                    }
+                }
+
                 Label {
                     Text(L("QuickDoc 托管于 GitHub，可下载 DMG 覆盖安装或点击上方按钮自动更新；请确保网络可稳定访问 GitHub，否则可能超时。"))
                         .fixedSize(horizontal: false, vertical: true)
