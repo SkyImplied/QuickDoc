@@ -15,6 +15,7 @@ struct QuickAccessSettingsCard: View {
             TerminalDirectSettingsCard()
             PathCopySettingsCard()
             QuickActionsSettingsCard()
+            OpenWithAppsSettingsCard()
             ExternalVolumeContextMenuCard()
         }
     }
@@ -138,7 +139,7 @@ struct QuickActionsSettingsCard: View {
     }
 
     private var menuPlacementGroup: some View {
-        EfficiencyGroup(title: L("菜单显示位置"), systemImage: "list.bullet") {
+        EfficiencyGroup(title: L("菜单显示位置（拷贝、粘贴、剪切、彻底删除）"), systemImage: "list.bullet") {
             VStack(alignment: .leading, spacing: 8) {
                 if !hasEnabledOperations {
                     Text(L("启用任一文件操作后可设置"))
@@ -173,6 +174,205 @@ struct QuickActionsSettingsCard: View {
                 }
             }
         }
+    }
+}
+
+struct OpenWithAppsSettingsCard: View {
+    @EnvironmentObject private var model: QuickDocSettingsModel
+
+    private let columns = [
+        GridItem(.adaptive(minimum: 108, maximum: 144), spacing: 10, alignment: .top)
+    ]
+
+    var body: some View {
+        EfficiencyGroup(title: L("使用其他应用打开"), systemImage: "arrow.up.forward.app") {
+            EfficiencyToggleRow(
+                title: L("使用其他应用打开"),
+                caption: L("显示在 Finder 右键一级菜单。选中文件时打开该文件，空白处打开当前文件夹。"),
+                systemImage: "arrow.up.forward.app",
+                isOn: $model.openWithAppsEnabled
+            )
+            Divider()
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
+                    Text(L("已添加应用"))
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(.primary)
+
+                    if !model.openWithApps.isEmpty {
+                        Text(LF("%ld 个", model.openWithApps.count))
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(Color.primary.opacity(0.06), in: Capsule())
+                    }
+
+                    Spacer(minLength: 8)
+
+                    Button {
+                        model.addOpenWithApplications()
+                    } label: {
+                        Label(L("添加应用"), systemImage: "plus")
+                    }
+                    .glassButtonStyle(prominent: true)
+                    .fixedSize(horizontal: true, vertical: false)
+                }
+
+                if model.openWithApps.isEmpty {
+                    emptyState
+                } else {
+                    LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                        ForEach(model.openWithApps) { app in
+                            OpenWithAppTile(
+                                app: app,
+                                icon: model.openWithApplicationIcon(for: app),
+                                isMissing: !model.openWithApplicationExists(app),
+                                onRemove: {
+                                    withAnimation(.easeInOut(duration: 0.16)) {
+                                        model.removeOpenWithApplication(app.id)
+                                    }
+                                },
+                                onReveal: {
+                                    model.revealOpenWithApplicationInFinder(app)
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+            .padding(.top, 2)
+            .opacity(model.openWithAppsEnabled ? 1 : 0.82)
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 6) {
+            Image(systemName: "plus.app")
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(.secondary.opacity(0.8))
+
+            Text(L("尚未添加应用程序"))
+                .font(.callout.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.85))
+
+            Text(L("点击上方“添加应用”按钮选择常用软件，添加后即可在访达右键菜单中快速打开文件或文件夹。"))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: 420)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 18)
+        .background(
+            Color.primary.opacity(0.025),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+        }
+    }
+}
+
+private struct OpenWithAppTile: View {
+    let app: OpenWithApplication
+    let icon: NSImage
+    let isMissing: Bool
+    let onRemove: () -> Void
+    let onReveal: () -> Void
+
+    @State private var isHovering = false
+    @State private var isHoveringRemove = false
+
+    var body: some View {
+        VStack(spacing: 7) {
+            ZStack(alignment: .bottomTrailing) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 40, height: 40)
+                    .opacity(isMissing ? 0.45 : 1)
+                    .shadow(color: .black.opacity(isMissing ? 0 : 0.14), radius: 3, y: 1.5)
+
+                if isMissing {
+                    Image(systemName: "exclamationmark.circle.fill")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.orange)
+                        .background(Circle().fill(Color(nsColor: .windowBackgroundColor)).padding(1))
+                        .offset(x: 3, y: 2)
+                }
+            }
+            .frame(height: 42)
+
+            VStack(spacing: 1) {
+                Text(app.displayName)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(isMissing ? .secondary : .primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+
+                if isMissing {
+                    Text(L("应用缺失"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, minHeight: 92, alignment: .center)
+        .background(
+            Color.primary.opacity(isHovering ? 0.075 : 0.035),
+            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(
+                    isMissing
+                        ? Color.orange.opacity(isHovering ? 0.65 : 0.42)
+                        : Color.primary.opacity(isHovering ? 0.20 : 0.09),
+                    lineWidth: 1
+                )
+        }
+        .overlay(alignment: .topTrailing) {
+            Button(action: onRemove) {
+                Image(systemName: "xmark.circle.fill")
+                    .font(.system(size: 14, weight: .medium))
+                    .symbolRenderingMode(.hierarchical)
+                    .foregroundStyle(isHoveringRemove ? Color.red : Color.secondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            .opacity(isHovering || isHoveringRemove ? 1 : 0.42)
+            .padding(4)
+            .onHover { hovering in
+                isHoveringRemove = hovering
+            }
+            .help(LF("移除 %@", app.displayName))
+            .accessibilityLabel(LF("移除 %@", app.displayName))
+        }
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .onHover { hovering in
+            withAnimation(.easeInOut(duration: 0.12)) {
+                isHovering = hovering
+            }
+        }
+        .help(isMissing ? LF("%@（%@）", app.applicationPath, L("应用缺失")) : app.applicationPath)
+        .contextMenu {
+            if !isMissing {
+                Button(L("在访达中显示"), action: onReveal)
+            }
+            Button(L("移除"), role: .destructive, action: onRemove)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(app.displayName)
     }
 }
 

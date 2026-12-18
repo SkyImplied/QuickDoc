@@ -61,6 +61,11 @@ enum FinderPathCopyPlan: Equatable {
     case cancel(FinderDirectoryCancelReason)
 }
 
+enum FinderOpenWithPlan: Equatable {
+    case openPaths([String])
+    case cancel(FinderDirectoryCancelReason)
+}
+
 struct ExternalVolumeAttributes: Equatable {
     var path: String
     var isLocal: Bool
@@ -181,6 +186,49 @@ enum FinderMenuTargetPolicy {
             return LF("访达当前目标不是文件夹，已取消%@。", action)
         case .unresolved:
             return LF("无法确定目标文件夹，已取消%@。", action)
+        }
+    }
+
+    static let openWithAppsEnabledKey = "openWithAppsEnabled"
+    static let openWithAppsKey = "openWithApps"
+
+    static func openWithAppsEnabled(sharedValue: Bool?) -> Bool {
+        sharedValue == true
+    }
+
+    static func openWithPlan(
+        origin: FinderMenuOrigin,
+        selection: FinderSelectionActionPlan,
+        directory: FinderDirectoryActionPlan
+    ) -> FinderOpenWithPlan {
+        switch origin {
+        case .container, .other:
+            switch directory {
+            case .usePath(let path) where !path.isEmpty:
+                return .openPaths([path])
+            case .usePath:
+                return .cancel(.unresolved)
+            case .cancel(let reason):
+                return .cancel(reason)
+            }
+        case .items, .toolbar:
+            switch selection {
+            case .cancel(let reason):
+                return .cancel(reason)
+            case .usePaths(let paths):
+                let nonEmptyPaths = paths.filter { !$0.isEmpty }
+                if !nonEmptyPaths.isEmpty {
+                    return .openPaths(nonEmptyPaths)
+                }
+                switch directory {
+                case .usePath(let path) where !path.isEmpty:
+                    return .openPaths([path])
+                case .usePath:
+                    return .cancel(.unresolved)
+                case .cancel(let reason):
+                    return .cancel(reason)
+                }
+            }
         }
     }
 

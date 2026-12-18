@@ -26,6 +26,11 @@ struct QuickDocSettingsView: View {
 
     init(model: QuickDocSettingsModel) {
         _model = ObservedObject(wrappedValue: model)
+        #if !SIDEBAR_PREVIEW
+        if let requested = model.requestedSettingsPage {
+            _selection = State(initialValue: requested)
+        }
+        #endif
     }
 
     var body: some View {
@@ -48,6 +53,12 @@ struct QuickDocSettingsView: View {
         .environmentObject(model)
         .onReceive(NotificationCenter.default.publisher(for: .quickDocLanguageDidChange)) { _ in
             languageRevision += 1
+        }
+        .onReceive(model.$requestedSettingsPage.compactMap { $0 }) { page in
+            selection = page
+            DispatchQueue.main.async {
+                model.requestedSettingsPage = nil
+            }
         }
         .id(languageRevision)
     }

@@ -84,6 +84,8 @@
 		C10000000000000000000052 /* 剪切.png in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000040 /* 剪切.png */; };
 		C10000000000000000000053 /* 彻底删除.png in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004D /* 彻底删除.png */; };
 		C10000000000000000000054 /* 彻底删除.png in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004D /* 彻底删除.png */; };
+		C10000000000000000000055 /* 使用其他应用打开.png in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004E /* 使用其他应用打开.png */; };
+		C10000000000000000000056 /* 使用其他应用打开.png in Resources */ = {isa = PBXBuildFile; fileRef = A1000000000000000000004E /* 使用其他应用打开.png */; };
 		D10000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000013 /* main.swift */; };
 		D10000000000000000000002 /* QuickDocLoginItem.app in Embed Login Items */ = {isa = PBXBuildFile; fileRef = D10000000000000000000011 /* QuickDocLoginItem.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000217 /* QuickDocLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000117 /* QuickDocLocalization.swift */; };
@@ -201,6 +203,7 @@
 		A1000000000000000000003F /* 粘贴.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icons/粘贴.png"; sourceTree = "<group>"; };
 		A10000000000000000000040 /* 剪切.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icons/剪切.png"; sourceTree = "<group>"; };
 		A1000000000000000000004D /* 彻底删除.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icons/彻底删除.png"; sourceTree = "<group>"; };
+		A1000000000000000000004E /* 使用其他应用打开.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "icons/使用其他应用打开.png"; sourceTree = "<group>"; };
 		D10000000000000000000011 /* QuickDocLoginItem.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = QuickDocLoginItem.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		D10000000000000000000013 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		D10000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -274,6 +277,7 @@
 				A1000000000000000000003F /* 粘贴.png */,
 				A10000000000000000000040 /* 剪切.png */,
 				A1000000000000000000004D /* 彻底删除.png */,
+				A1000000000000000000004E /* 使用其他应用打开.png */,
 				A10000000000000000000020 /* README.md */,
 				A10000000000000000000024 /* Products */,
 			);
@@ -546,6 +550,7 @@
 				C1000000000000000000004F /* 粘贴.png in Resources */,
 				C10000000000000000000051 /* 剪切.png in Resources */,
 				C10000000000000000000053 /* 彻底删除.png in Resources */,
+				C10000000000000000000055 /* 使用其他应用打开.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -580,6 +585,7 @@
 				C10000000000000000000050 /* 粘贴.png in Resources */,
 				C10000000000000000000052 /* 剪切.png in Resources */,
 				C10000000000000000000054 /* 彻底删除.png in Resources */,
+				C10000000000000000000056 /* 使用其他应用打开.png in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

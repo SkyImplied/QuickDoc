@@ -191,6 +191,22 @@ final class QuickDocSettingsModel: ObservableObject {
         }
     }
 
+    @Published var openWithAppsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(openWithAppsEnabled, forKey: Self.openWithAppsEnabledKey)
+            writeSharedSettings()
+        }
+    }
+
+    @Published private(set) var openWithApps: [OpenWithApplication] {
+        didSet {
+            UserDefaults.standard.set(openWithApps.map(\.plistRepresentation), forKey: Self.openWithAppsKey)
+            writeSharedSettings()
+        }
+    }
+
+    @Published var requestedSettingsPage: SettingsPage?
+
     @Published private var menuOrder: [String] {
         didSet {
             UserDefaults.standard.set(menuOrder, forKey: Self.menuOrderKey)
@@ -204,6 +220,7 @@ final class QuickDocSettingsModel: ObservableObject {
     private var notificationObservers: [NSObjectProtocol] = []
     private var cachedTerminalApplicationIcon: NSImage?
     private var cachedTerminalApplicationIconPath: String?
+    private var cachedOpenWithAppIcons: [String: NSImage] = [:]
     private var isSynchronizingLaunchAtLogin = false
     private static let displayModeKey = "displayMode"
     private static let appearanceModeKey = "appearanceMode"
@@ -218,6 +235,8 @@ final class QuickDocSettingsModel: ObservableObject {
     private static let cutActionEnabledKey = "cutActionEnabled"
     private static let permanentDeleteEnabledKey = "permanentDeleteEnabled"
     private static let externalVolumeContextMenuEnabledKey = "externalVolumeContextMenuEnabled"
+    private static let openWithAppsEnabledKey = "openWithAppsEnabled"
+    private static let openWithAppsKey = "openWithApps"
     private static let settingsDidChangeNotification = "com.skyimplied.QuickDoc.settingsDidChange" as CFString
     private static let enabledFileTypesKey = "enabledFileTypes"
     private static let customExtensionsKey = "customExtensions"
@@ -246,7 +265,9 @@ final class QuickDocSettingsModel: ObservableObject {
         previewEnabledFileTypeIDs: [String]? = nil,
         previewCustomExtensions: [String] = [],
         previewCustomTemplates: [CustomTemplate] = [],
-        previewCustomExtensionDraft: String = ""
+        previewCustomExtensionDraft: String = "",
+        previewOpenWithAppsEnabled: Bool = false,
+        previewOpenWithApps: [OpenWithApplication] = []
     ) {
         let defaultTypes = quickDocFileTypes.filter(\.enabledByDefault).map(\.id)
 #if SIDEBAR_PREVIEW
@@ -264,6 +285,8 @@ final class QuickDocSettingsModel: ObservableObject {
         cutActionEnabled = true
         permanentDeleteEnabled = previewPermanentDeleteEnabled
         externalVolumeContextMenuEnabled = false
+        openWithAppsEnabled = previewOpenWithAppsEnabled
+        openWithApps = previewOpenWithApps
         enabledFileTypes = Set(previewEnabledFileTypeIDs ?? defaultTypes)
         customExtensions = previewCustomExtensions
         customTemplates = previewCustomTemplates
@@ -271,7 +294,7 @@ final class QuickDocSettingsModel: ObservableObject {
         self.previewCustomExtensionDraft = previewCustomExtensionDraft
         appVersion = "1.8.0"
 #else
-        _ = (previewQuickActionsEnabled, previewPermanentDeleteEnabled, previewQuickActionsExpanded, previewTerminalPath, previewEnabledFileTypeIDs, previewCustomExtensions, previewCustomTemplates, previewCustomExtensionDraft)
+        _ = (previewQuickActionsEnabled, previewPermanentDeleteEnabled, previewQuickActionsExpanded, previewTerminalPath, previewEnabledFileTypeIDs, previewCustomExtensions, previewCustomTemplates, previewCustomExtensionDraft, previewOpenWithAppsEnabled, previewOpenWithApps)
         UserDefaults.standard.register(defaults: [
             Self.displayModeKey: QuickDocDisplayMode.menuBarOnly.rawValue,
             Self.appearanceModeKey: QuickDocAppearanceMode.system.rawValue,
@@ -286,6 +309,8 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.cutActionEnabledKey: true,
             Self.permanentDeleteEnabledKey: false,
             Self.externalVolumeContextMenuEnabledKey: false,
+            Self.openWithAppsEnabledKey: false,
+            Self.openWithAppsKey: [],
             Self.enabledFileTypesKey: defaultTypes,
             Self.customExtensionsKey: [],
             Self.customTemplatesKey: [],
@@ -311,6 +336,10 @@ final class QuickDocSettingsModel: ObservableObject {
         cutActionEnabled = sharedSettings.cutActionEnabled ?? UserDefaults.standard.object(forKey: Self.cutActionEnabledKey) as? Bool ?? true
         permanentDeleteEnabled = sharedSettings.permanentDeleteEnabled ?? UserDefaults.standard.object(forKey: Self.permanentDeleteEnabledKey) as? Bool ?? false
         externalVolumeContextMenuEnabled = sharedSettings.externalVolumeContextMenuEnabled ?? UserDefaults.standard.object(forKey: Self.externalVolumeContextMenuEnabledKey) as? Bool ?? false
+        openWithAppsEnabled = sharedSettings.openWithAppsEnabled ?? UserDefaults.standard.object(forKey: Self.openWithAppsEnabledKey) as? Bool ?? false
+        let storedOpenWithApps = sharedSettings.openWithApps
+            ?? Self.decodeOpenWithApps(UserDefaults.standard.array(forKey: Self.openWithAppsKey))
+        openWithApps = Self.preparedOpenWithApps(Self.normalizedOpenWithApps(storedOpenWithApps))
         let storedCustomExtensions = sharedSettings.customExtensions ?? UserDefaults.standard.stringArray(forKey: Self.customExtensionsKey) ?? []
         let storedCustomTemplates = sharedSettings.customTemplates
             ?? Self.decodeCustomTemplates(UserDefaults.standard.array(forKey: Self.customTemplatesKey))
@@ -484,6 +513,118 @@ final class QuickDocSettingsModel: ObservableObject {
 
     func resetTerminalApplication() {
         selectedTerminalAppPath = ""
+    }
+
+    func addOpenWithApplications() {
+        let panel = NSOpenPanel()
+        panel.title = L("选择要添加的应用")
+        panel.message = L("请选择一个或多个要添加到“使用其他应用打开”菜单的应用程序。")
+        panel.prompt = L("添加")
+        panel.directoryURL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = [.application]
+
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else {
+            return
+        }
+
+        var updatedApps = openWithApps
+        var addedCount = 0
+        var duplicateCount = 0
+        var invalidCount = 0
+
+        for url in panel.urls {
+            let standardizedURL = url.standardizedFileURL
+            guard standardizedURL.pathExtension.lowercased() == "app",
+                  FileManager.default.fileExists(atPath: standardizedURL.path) else {
+                invalidCount += 1
+                continue
+            }
+
+            let bundle = Bundle(url: standardizedURL)
+            let bundleIdentifier = bundle?.bundleIdentifier?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let normalizedBundleID = (bundleIdentifier?.isEmpty == false) ? bundleIdentifier : nil
+            let isDuplicate = updatedApps.contains { $0.applicationPath == standardizedURL.path }
+            if isDuplicate {
+                duplicateCount += 1
+                continue
+            }
+
+            let id = UUID().uuidString
+            let displayName = Self.applicationDisplayName(for: standardizedURL, bundle: bundle)
+            let iconFileName = Self.persistOpenWithAppIcon(for: standardizedURL, id: id)
+            updatedApps.append(OpenWithApplication(
+                id: id,
+                displayName: displayName,
+                bundleIdentifier: normalizedBundleID,
+                applicationPath: standardizedURL.path,
+                iconFileName: iconFileName
+            ))
+            addedCount += 1
+        }
+
+        if addedCount > 0 {
+            openWithApps = updatedApps
+        } else if duplicateCount > 0 && invalidCount == 0 {
+            showAlert(title: L("应用已存在"), message: L("所选应用已在列表中。"))
+        } else if invalidCount > 0 {
+            showAlert(title: L("无法添加应用"), message: L("请选择有效的 macOS 应用。"))
+        }
+    }
+
+    func removeOpenWithApplication(_ appID: String) {
+        if let app = openWithApps.first(where: { $0.id == appID }),
+           let iconFileName = app.iconFileName {
+            try? FileManager.default.removeItem(at: Self.openWithAppIconURL(fileName: iconFileName))
+        }
+        cachedOpenWithAppIcons.removeValue(forKey: appID)
+        openWithApps.removeAll { $0.id == appID }
+    }
+
+    func revealOpenWithApplicationInFinder(_ app: OpenWithApplication) {
+        guard let url = resolvedOpenWithApplicationURL(for: app) else { return }
+        NSWorkspace.shared.activateFileViewerSelecting([url])
+    }
+
+    func openWithApplicationExists(_ app: OpenWithApplication) -> Bool {
+#if SIDEBAR_PREVIEW
+        true
+#else
+        resolvedOpenWithApplicationURL(for: app) != nil
+#endif
+    }
+
+    func resolvedOpenWithApplicationURL(for app: OpenWithApplication) -> URL? {
+        if FileManager.default.fileExists(atPath: app.applicationPath) {
+            return URL(fileURLWithPath: app.applicationPath, isDirectory: true)
+        }
+        if let bundleIdentifier = app.bundleIdentifier,
+           let resolved = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier),
+           FileManager.default.fileExists(atPath: resolved.path) {
+            return resolved
+        }
+        return nil
+    }
+
+    func openWithApplicationIcon(for app: OpenWithApplication) -> NSImage {
+        if let cached = cachedOpenWithAppIcons[app.id] {
+            return cached
+        }
+
+        let icon: NSImage
+        if let appURL = resolvedOpenWithApplicationURL(for: app) {
+            icon = NSWorkspace.shared.icon(forFile: appURL.path)
+        } else if let iconFileName = app.iconFileName,
+                  let stored = NSImage(contentsOf: Self.openWithAppIconURL(fileName: iconFileName)) {
+            icon = stored
+        } else {
+            icon = NSWorkspace.shared.icon(for: .application)
+        }
+
+        cachedOpenWithAppIcons[app.id] = icon
+        return icon
     }
 
     private var selectedTerminalApplication: TerminalApplicationOption? {
@@ -1369,7 +1510,9 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.pasteActionEnabledKey: pasteActionEnabled,
             Self.cutActionEnabledKey: cutActionEnabled,
             Self.permanentDeleteEnabledKey: permanentDeleteEnabled,
-            Self.externalVolumeContextMenuEnabledKey: externalVolumeContextMenuEnabled
+            Self.externalVolumeContextMenuEnabledKey: externalVolumeContextMenuEnabled,
+            Self.openWithAppsEnabledKey: openWithAppsEnabled,
+            Self.openWithAppsKey: openWithApps.map(\.plistRepresentation)
         ]
 
         do {
@@ -1397,11 +1540,13 @@ final class QuickDocSettingsModel: ObservableObject {
         pasteActionEnabled: Bool?,
         cutActionEnabled: Bool?,
         permanentDeleteEnabled: Bool?,
-        externalVolumeContextMenuEnabled: Bool?
+        externalVolumeContextMenuEnabled: Bool?,
+        openWithAppsEnabled: Bool?,
+        openWithApps: [OpenWithApplication]?
     ) {
         guard let data = try? Data(contentsOf: sharedSettingsURL),
               let payload = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
         }
 
         return (
@@ -1418,7 +1563,9 @@ final class QuickDocSettingsModel: ObservableObject {
             payload[pasteActionEnabledKey] as? Bool,
             payload[cutActionEnabledKey] as? Bool,
             payload[permanentDeleteEnabledKey] as? Bool,
-            payload[externalVolumeContextMenuEnabledKey] as? Bool
+            payload[externalVolumeContextMenuEnabledKey] as? Bool,
+            payload[openWithAppsEnabledKey] as? Bool,
+            payload[openWithAppsKey].map(decodeOpenWithApps)
         )
     }
 
@@ -1441,6 +1588,114 @@ final class QuickDocSettingsModel: ObservableObject {
         sharedSettingsURL
             .deletingLastPathComponent()
             .appendingPathComponent("Templates", isDirectory: true)
+    }
+
+    private static var openWithAppIconsDirectory: URL {
+        sharedSettingsURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("OpenWithAppIcons", isDirectory: true)
+    }
+
+    private static func openWithAppIconURL(fileName: String) -> URL {
+        openWithAppIconsDirectory.appendingPathComponent(fileName)
+    }
+
+    private static func applicationDisplayName(for url: URL, bundle: Bundle?) -> String {
+        let localizedFileName = FileManager.default.displayName(atPath: url.path)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !localizedFileName.isEmpty {
+            if localizedFileName.lowercased().hasSuffix(".app") {
+                return String(localizedFileName.dropLast(4))
+            }
+            return localizedFileName
+        }
+
+        return bundle?.localizedInfoDictionary?["CFBundleDisplayName"] as? String
+            ?? bundle?.infoDictionary?["CFBundleDisplayName"] as? String
+            ?? bundle?.localizedInfoDictionary?["CFBundleName"] as? String
+            ?? bundle?.infoDictionary?["CFBundleName"] as? String
+            ?? url.deletingPathExtension().lastPathComponent
+    }
+
+    private static func persistOpenWithAppIcon(for appURL: URL, id: String) -> String? {
+        let sourceIcon = NSWorkspace.shared.icon(forFile: appURL.path)
+        let pixelSize = 64
+        guard let bitmap = NSBitmapImageRep(
+            bitmapDataPlanes: nil,
+            pixelsWide: pixelSize,
+            pixelsHigh: pixelSize,
+            bitsPerSample: 8,
+            samplesPerPixel: 4,
+            hasAlpha: true,
+            isPlanar: false,
+            colorSpaceName: .deviceRGB,
+            bytesPerRow: 0,
+            bitsPerPixel: 0
+        ) else {
+            return nil
+        }
+        bitmap.size = NSSize(width: pixelSize, height: pixelSize)
+
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+        NSGraphicsContext.current?.imageInterpolation = .high
+        sourceIcon.draw(
+            in: NSRect(x: 0, y: 0, width: pixelSize, height: pixelSize),
+            from: .zero,
+            operation: .sourceOver,
+            fraction: 1
+        )
+        NSGraphicsContext.restoreGraphicsState()
+
+        guard let pngData = bitmap.representation(using: .png, properties: [:]) else {
+            return nil
+        }
+
+        let fileName = "\(id).png"
+        do {
+            try FileManager.default.createDirectory(at: openWithAppIconsDirectory, withIntermediateDirectories: true)
+            try pngData.write(to: openWithAppIconURL(fileName: fileName), options: .atomic)
+            return fileName
+        } catch {
+            NSLog("QuickDoc open-with icon write failed: \(error.localizedDescription)")
+            return nil
+        }
+    }
+
+    private static func decodeOpenWithApps(_ value: Any?) -> [OpenWithApplication] {
+        guard let rawApps = value as? [[String: Any]] else { return [] }
+        return rawApps.compactMap(OpenWithApplication.init(plist:))
+    }
+
+    private static func normalizedOpenWithApps(_ apps: [OpenWithApplication]) -> [OpenWithApplication] {
+        var seenIDs: Set<String> = []
+        var seenPaths: Set<String> = []
+
+        return apps.filter { app in
+            seenIDs.insert(app.id).inserted && seenPaths.insert(app.applicationPath).inserted
+        }
+    }
+
+    private static func preparedOpenWithApps(_ apps: [OpenWithApplication]) -> [OpenWithApplication] {
+        apps.map { app in
+            var updated = app
+            if let iconFileName = updated.iconFileName,
+               FileManager.default.fileExists(atPath: openWithAppIconURL(fileName: iconFileName).path) {
+                return updated
+            }
+            let appURL: URL?
+            if FileManager.default.fileExists(atPath: updated.applicationPath) {
+                appURL = URL(fileURLWithPath: updated.applicationPath, isDirectory: true)
+            } else if let bundleIdentifier = updated.bundleIdentifier {
+                appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+            } else {
+                appURL = nil
+            }
+            if let appURL {
+                updated.iconFileName = persistOpenWithAppIcon(for: appURL, id: updated.id)
+            }
+            return updated
+        }
     }
 
     private static func templateURL(for template: CustomTemplate) -> URL {

@@ -47,6 +47,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private static let permanentDeleteRequestQueryKey = "request"
     private static let finderErrorHost = "finder-error"
     private static let finderErrorMessageQueryKey = "message"
+    private static let finderNoticeHost = "finder-notice"
+    private static let finderNoticeActionQueryKey = "action"
+    private static let openEfficiencyActionValue = "open-efficiency"
+    private static let openWithHost = "open-with"
+    private static let openWithRequestQueryKey = "request"
     private static let suppressInitialWindowEnvironmentKey = "QUICKDOC_SUPPRESS_INITIAL_WINDOW"
     private var initialWindowWorkItem: DispatchWorkItem?
     private var shouldSuppressInitialWindow = ProcessInfo.processInfo.environment[suppressInitialWindowEnvironmentKey] == "1"
@@ -74,9 +79,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let isLaunchingForPermanentDelete = isHandlingPermanentDeleteRequest || Self.hasPendingPermanentDeleteRequests
-        if isLaunchingForPermanentDelete {
+        if isLaunchingForPermanentDelete || Self.hasPendingOpenWithRequests {
             shouldSuppressInitialWindow = true
-            isHandlingPermanentDeleteRequest = true
+            if isLaunchingForPermanentDelete {
+                isHandlingPermanentDeleteRequest = true
+            }
             isSuppressingDockForPermanentDeleteLaunch = true
         }
 
@@ -145,9 +152,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window = nil
     }
 
-    private func showMainWindow() {
+    private func showMainWindow(selecting page: SettingsPage? = nil) {
         cancelInitialWindowPresentation()
         shouldSuppressInitialWindow = false
+        if let page {
+            settingsModel.requestedSettingsPage = page
+        }
 
         if window == nil {
             window = makeMainWindow()
@@ -283,6 +293,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             isOn: settingsModel.terminalDirectEnabled
         ) { [weak self] enabled in
             self?.settingsModel.terminalDirectEnabled = enabled
+        })
+
+        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+            title: L("使用其他应用打开"),
+            isOn: settingsModel.openWithAppsEnabled
+        ) { [weak self] enabled in
+            self?.settingsModel.openWithAppsEnabled = enabled
         })
 
         otherFeaturesMenu.addItem(persistentToggleMenuItem(
@@ -434,6 +451,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
+        if url.host == Self.finderNoticeHost,
+           let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+           let message = components.queryItems?.first(where: {
+               $0.name == Self.finderErrorMessageQueryKey
+           })?.value,
+           !message.isEmpty {
+            let action = components.queryItems?.first(where: {
+                $0.name == Self.finderNoticeActionQueryKey
+            })?.value
+            shouldSuppressInitialWindow = true
+            cancelInitialWindowPresentation()
+            presentFinderActionNotice(message, opensEfficiencySettings: action == Self.openEfficiencyActionValue)
+            return
+        }
+
+        if url.host == Self.openWithHost {
+            shouldSuppressInitialWindow = true
+            cancelInitialWindowPresentation()
+            handleOpenWithRequest(from: url)
+            return
+        }
+
         guard url.host == "open-terminal",
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let encodedPath = components.queryItems?.first(where: { $0.name == Self.terminalPathQueryKey })?.value,
@@ -581,14 +620,120 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
     }
 
+    private func presentFinderActionNotice(_ message: String, opensEfficiencySettings: Bool) {
+        DispatchQueue.main.async { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = "QuickDoc"
+            alert.informativeText = message
+            alert.alertStyle = .informational
+            alert.addButton(withTitle: L("好的"))
+            if opensEfficiencySettings {
+                alert.addButton(withTitle: L("打开设置"))
+            }
+            let response = alert.runModal()
+            if opensEfficiencySettings && response == .alertSecondButtonReturn {
+                self?.showMainWindow(selecting: .efficiencyTools)
+            }
+        }
+    }
+
+    private func handleOpenWithRequest(from actionURL: URL) {
+        guard let components = URLComponents(url: actionURL, resolvingAgainstBaseURL: false),
+              let requestValue = components.queryItems?.first(where: {
+                  $0.name == Self.openWithRequestQueryKey
+              })?.value,
+              let requestID = UUID(uuidString: requestValue) else {
+            logger.error("Ignored malformed open-with request URL")
+            presentFinderActionError(L("打开请求无效，请重试。"))
+            finishPermanentDeleteRequest()
+            return
+        }
+
+        let requestURL = Self.openWithRequestsDirectory
+            .appendingPathComponent("\(requestID.uuidString).plist")
+        let fileManager = FileManager.default
+
+        do {
+            let data = try Data(contentsOf: requestURL)
+            try? fileManager.removeItem(at: requestURL)
+            guard let payload = try PropertyListSerialization.propertyList(
+                from: data,
+                options: [],
+                format: nil
+            ) as? [String: Any],
+                  let appID = payload["appID"] as? String,
+                  let paths = payload["paths"] as? [String],
+                  !paths.isEmpty else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+
+            let targetURLs = paths.compactMap { path -> URL? in
+                guard path.hasPrefix("/") else { return nil }
+                var isDirectory: ObjCBool = false
+                guard fileManager.fileExists(atPath: path, isDirectory: &isDirectory) else { return nil }
+                return URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue).standardizedFileURL
+            }
+            guard !targetURLs.isEmpty else {
+                throw CocoaError(.fileNoSuchFile)
+            }
+
+            guard let app = settingsModel.openWithApps.first(where: { $0.id == appID }) else {
+                presentFinderActionNotice(L("请先在QuickDoc内添加应用程序"), opensEfficiencySettings: true)
+                finishPermanentDeleteRequest()
+                return
+            }
+
+            guard let applicationURL = settingsModel.resolvedOpenWithApplicationURL(for: app) else {
+                presentFinderActionError(LF("未找到应用“%@”，请检查该应用是否已被移动或删除。", app.displayName))
+                finishPermanentDeleteRequest()
+                return
+            }
+
+            let configuration = NSWorkspace.OpenConfiguration()
+            configuration.activates = true
+            configuration.promptsUserIfNeeded = true
+            NSWorkspace.shared.open(targetURLs, withApplicationAt: applicationURL, configuration: configuration) { [weak self] runningApplication, error in
+                let errorMessage = error?.localizedDescription
+                DispatchQueue.main.async {
+                    if let errorMessage {
+                        self?.logger.error("Open-with failed for \(app.displayName, privacy: .public): \(errorMessage, privacy: .public)")
+                        self?.presentFinderActionError(LF("使用“%@”打开失败：%@", app.displayName, errorMessage))
+                    } else {
+                        runningApplication?.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+                    }
+                    self?.finishPermanentDeleteRequest()
+                }
+            }
+        } catch {
+            try? fileManager.removeItem(at: requestURL)
+            logger.error("Unable to read open-with request: \(error.localizedDescription, privacy: .public)")
+            presentFinderActionError(L("打开请求无效，请重试。"))
+            finishPermanentDeleteRequest()
+        }
+    }
+
+    private static var openWithRequestsDirectory: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Application Support/QuickDoc/OpenWithRequests", isDirectory: true)
+    }
+
+    private static var hasPendingOpenWithRequests: Bool {
+        hasRecentRequestFiles(in: openWithRequestsDirectory)
+    }
+
     private static var permanentDeleteRequestsDirectory: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Library/Application Support/QuickDoc/PermanentDeleteRequests", isDirectory: true)
     }
 
     private static var hasPendingPermanentDeleteRequests: Bool {
+        hasRecentRequestFiles(in: permanentDeleteRequestsDirectory)
+    }
+
+    private static func hasRecentRequestFiles(in directory: URL) -> Bool {
         guard let requestFiles = try? FileManager.default.contentsOfDirectory(
-            at: permanentDeleteRequestsDirectory,
+            at: directory,
             includingPropertiesForKeys: nil,
             options: [.skipsHiddenFiles]
         ) else {

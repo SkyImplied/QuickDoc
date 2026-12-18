@@ -219,3 +219,75 @@ enum TemplateMoveDirection {
     case up
     case down
 }
+
+struct OpenWithApplication: Identifiable, Hashable {
+    let id: String
+    var displayName: String
+    var bundleIdentifier: String?
+    var applicationPath: String
+    var iconFileName: String?
+
+    var plistRepresentation: [String: Any] {
+        var payload: [String: Any] = [
+            "id": id,
+            "displayName": displayName,
+            "applicationPath": applicationPath
+        ]
+        if let bundleIdentifier, !bundleIdentifier.isEmpty {
+            payload["bundleIdentifier"] = bundleIdentifier
+        }
+        if let iconFileName, !iconFileName.isEmpty {
+            payload["iconFileName"] = iconFileName
+        }
+        return payload
+    }
+
+    init(
+        id: String,
+        displayName: String,
+        bundleIdentifier: String?,
+        applicationPath: String,
+        iconFileName: String?
+    ) {
+        self.id = id
+        self.displayName = displayName
+        self.bundleIdentifier = bundleIdentifier
+        self.applicationPath = URL(fileURLWithPath: applicationPath).standardizedFileURL.path
+        self.iconFileName = iconFileName
+    }
+
+    init?(plist: [String: Any]) {
+        guard let id = plist["id"] as? String,
+              !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let displayName = plist["displayName"] as? String,
+              !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let rawPath = plist["applicationPath"] as? String else {
+            return nil
+        }
+
+        let trimmedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedPath.hasPrefix("/") else {
+            return nil
+        }
+
+        let rawIconFileName = (plist["iconFileName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validatedIconFileName: String?
+        if let rawIconFileName, !rawIconFileName.isEmpty {
+            guard !rawIconFileName.contains("/"),
+                  rawIconFileName != ".",
+                  rawIconFileName != ".." else {
+                return nil
+            }
+            validatedIconFileName = rawIconFileName
+        } else {
+            validatedIconFileName = nil
+        }
+
+        let rawBundleID = (plist["bundleIdentifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = id
+        self.displayName = displayName
+        self.bundleIdentifier = (rawBundleID?.isEmpty == false) ? rawBundleID : nil
+        self.applicationPath = URL(fileURLWithPath: trimmedPath).standardizedFileURL.path
+        self.iconFileName = validatedIconFileName
+    }
+}

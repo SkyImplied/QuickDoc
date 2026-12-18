@@ -308,6 +308,76 @@ enum FinderMenuTargetPolicyTestRunner {
         "没有选中项且没有窗口时复制路径应取消"
     )
 
+    expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: nil) == false, "缺少设置时“使用其他应用打开”必须默认关闭")
+    expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: false) == false, "显式关闭时“使用其他应用打开”必须保持关闭")
+    expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: true), "显式开启时“使用其他应用打开”才打开")
+    expect(FinderMenuTargetPolicy.openWithAppsEnabledKey == "openWithAppsEnabled", "“使用其他应用打开”开关共享键必须稳定")
+    expect(FinderMenuTargetPolicy.openWithAppsKey == "openWithApps", "“使用其他应用打开”应用列表共享键必须稳定")
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .container,
+            selection: .usePaths(["\(home)/Project/a.swift"]),
+            directory: .usePath("\(home)/Project")
+        ) == .openPaths(["\(home)/Project"]),
+        "文件夹空白处右键必须打开当前目录，忽略旧选中项"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/README.md"]),
+            directory: .usePath("\(home)/Project")
+        ) == .openPaths(["\(home)/Project/README.md"]),
+        "选中单个文件右键必须打开该文件"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/SubFolder"]),
+            directory: .usePath("\(home)/Project")
+        ) == .openPaths(["\(home)/Project/SubFolder"]),
+        "选中单个文件夹右键必须打开该文件夹"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/a.swift", "\(home)/Project/b.swift"]),
+            directory: .usePath("\(home)/Project")
+        ) == .openPaths(["\(home)/Project/a.swift", "\(home)/Project/b.swift"]),
+        "多选项目右键应打开全部选中项"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .toolbar,
+            selection: .usePaths([]),
+            directory: .usePath(external)
+        ) == .openPaths([external]),
+        "工具栏未选中项时应打开当前前置目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .toolbar,
+            selection: .usePaths(["\(external)/main.py"]),
+            directory: .usePath(external)
+        ) == .openPaths(["\(external)/main.py"]),
+        "工具栏有选中项时应打开选中项"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .toolbar,
+            selection: .cancel(.timeout),
+            directory: .usePath(home)
+        ) == .cancel(.timeout),
+        "工具栏选择查询超时时不得退回打开主目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.openWithPlan(
+            origin: .container,
+            selection: .usePaths([]),
+            directory: .cancel(.unresolved)
+        ) == .cancel(.unresolved),
+        "空白处无法确定目录时应取消"
+    )
+
     expect(
         FinderMenuTargetPolicy.selectionActionsEnabled(origin: .toolbar, finderSyncSelectionCount: 0),
         "工具栏在 Finder Sync 看不到选择时仍应允许稍后解析"

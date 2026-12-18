@@ -45,6 +45,54 @@ private struct CustomTemplateDefinition {
     }
 }
 
+private struct OpenWithApplicationDefinition {
+    let id: String
+    let displayName: String
+    let bundleIdentifier: String?
+    let applicationPath: String
+    let iconFileName: String?
+
+    init?(plist: [String: Any]) {
+        guard let id = plist["id"] as? String,
+              !id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let displayName = plist["displayName"] as? String,
+              !displayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              let rawPath = plist["applicationPath"] as? String else {
+            return nil
+        }
+
+        let trimmedPath = rawPath.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedPath.hasPrefix("/") else {
+            return nil
+        }
+
+        let rawIconFileName = (plist["iconFileName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validatedIconFileName: String?
+        if let rawIconFileName, !rawIconFileName.isEmpty {
+            guard !rawIconFileName.contains("/"),
+                  rawIconFileName != ".",
+                  rawIconFileName != ".." else {
+                return nil
+            }
+            validatedIconFileName = rawIconFileName
+        } else {
+            validatedIconFileName = nil
+        }
+
+        let rawBundleID = (plist["bundleIdentifier"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.id = id
+        self.displayName = displayName
+        self.bundleIdentifier = (rawBundleID?.isEmpty == false) ? rawBundleID : nil
+        self.applicationPath = URL(fileURLWithPath: trimmedPath).standardizedFileURL.path
+        self.iconFileName = validatedIconFileName
+    }
+}
+
+private struct OpenWithMenuAction {
+    let application: OpenWithApplicationDefinition
+    let selection: FinderActionSelection
+}
+
 private typealias SharedSettings = (
     enabledFileTypes: [String]?,
     customExtensions: [String]?,
@@ -59,7 +107,9 @@ private typealias SharedSettings = (
     pasteActionEnabled: Bool?,
     cutActionEnabled: Bool?,
     permanentDeleteEnabled: Bool?,
-    externalVolumeContextMenuEnabled: Bool?
+    externalVolumeContextMenuEnabled: Bool?,
+    openWithAppsEnabled: Bool?,
+    openWithApps: [OpenWithApplicationDefinition]?
 )
 
 private struct FinderActionSelection {
@@ -81,6 +131,7 @@ final class FinderSync: FIFinderSync {
     private let logger = Logger(subsystem: "com.skyimplied.QuickDoc", category: "FinderSync")
     private var menuDefinitionsByTag: [Int: FileDefinition] = [:]
     private var actionSelectionsByTag: [Int: FinderActionSelection] = [:]
+    private var openWithActionsByTag: [Int: OpenWithMenuAction] = [:]
     private var nextActionSelectionTag = 10_000
     private var menuActionContext = StoredMenuActionContext(origin: .other, rememberedDirectoryPath: nil)
     private lazy var menuIcon: NSImage = {
@@ -107,6 +158,18 @@ final class FinderSync: FIFinderSync {
         Self.iconImage(named: "终端直达", size: NSSize(width: 18, height: 18))
         ?? NSImage(systemSymbolName: "terminal", accessibilityDescription: L("在终端中打开"))
         ?? NSImage()
+    }()
+    private lazy var openWithIcon: NSImage = {
+        if let image = Self.iconImage(named: "使用其他应用打开", size: NSSize(width: 18, height: 18)) {
+            return image
+        }
+
+        let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .medium)
+        let fallback = NSImage(systemSymbolName: "arrow.up.forward.app", accessibilityDescription: L("使用其他应用打开"))?
+            .withSymbolConfiguration(config)
+            ?? NSImage()
+        fallback.isTemplate = true
+        return fallback
     }()
     private lazy var pathCopyIcon: NSImage = {
         Self.iconImage(named: "文件路径", size: NSSize(width: 18, height: 18))
@@ -139,6 +202,7 @@ final class FinderSync: FIFinderSync {
         ?? NSImage()
     }()
     private var menuItemIconsByID: [String: NSImage] = [:]
+    private var openWithAppIconsByFileName: [String: NSImage] = [:]
 
     private static let enabledFileTypesKey = "enabledFileTypes"
     private static let customExtensionsKey = "customExtensions"
@@ -154,6 +218,8 @@ final class FinderSync: FIFinderSync {
     private static let cutActionEnabledKey = "cutActionEnabled"
     private static let permanentDeleteEnabledKey = "permanentDeleteEnabled"
     private static let externalVolumeContextMenuEnabledKey = FinderMenuTargetPolicy.externalVolumeContextMenuEnabledKey
+    private static let openWithAppsEnabledKey = FinderMenuTargetPolicy.openWithAppsEnabledKey
+    private static let openWithAppsKey = FinderMenuTargetPolicy.openWithAppsKey
     private static let settingsDidChangeNotification = CFNotificationName(quickDocSettingsDidChangeNotification)
     private static let diagnosticsEnabled = ProcessInfo.processInfo.environment["QUICKDOC_FINDER_DIAGNOSTICS"] == "1"
     private static let maximumDiagnosticLogSize: UInt64 = 1_000_000
@@ -163,6 +229,11 @@ final class FinderSync: FIFinderSync {
     private static let permanentDeleteRequestQueryKey = "request"
     private static let finderErrorHost = "finder-error"
     private static let finderErrorMessageQueryKey = "message"
+    private static let finderNoticeHost = "finder-notice"
+    private static let finderNoticeActionQueryKey = "action"
+    private static let openEfficiencyActionValue = "open-efficiency"
+    private static let openWithHost = "open-with"
+    private static let openWithRequestQueryKey = "request"
     private static let customMenuIDPrefix = "custom."
     private static let finderBundleIdentifier = "com.apple.finder"
     private static let mainAppBundleIdentifier = "com.skyimplied.QuickDoc"
@@ -391,6 +462,7 @@ final class FinderSync: FIFinderSync {
         let menu = NSMenu(title: "QuickDoc")
         menuDefinitionsByTag.removeAll()
         actionSelectionsByTag.removeAll()
+        openWithActionsByTag.removeAll()
         let origin = FinderMenuOrigin(menuKind)
         let rememberedDirectory = resolveMenuTargetDirectory(for: origin)
         menuActionContext = StoredMenuActionContext(
@@ -484,6 +556,10 @@ final class FinderSync: FIFinderSync {
             items.append(terminalItem)
         }
 
+        if FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: sharedSettings.openWithAppsEnabled) {
+            items.append(makeOpenWithMenuItem(menuKind: menuKind, sharedSettings: sharedSettings))
+        }
+
         if settingValue(sharedSettings.pathCopyEnabled, key: Self.pathCopyEnabledKey, fallback: true) {
             let pathItem = NSMenuItem(title: L("复制当前路径"), action: #selector(copyCurrentPath(_:)), keyEquivalent: "")
             pathItem.target = self
@@ -501,6 +577,68 @@ final class FinderSync: FIFinderSync {
         }
 
         return items
+    }
+
+    private func makeOpenWithMenuItem(menuKind: FIMenuKind, sharedSettings: SharedSettings) -> NSMenuItem {
+        let apps = sharedSettings.openWithApps ?? []
+        let activeIconFiles = Set(apps.compactMap(\.iconFileName))
+        openWithAppIconsByFileName = openWithAppIconsByFileName.filter { activeIconFiles.contains($0.key) }
+
+        guard !apps.isEmpty else {
+            let emptyItem = NSMenuItem(title: L("使用其他应用打开"), action: #selector(handleEmptyOpenWithApps(_:)), keyEquivalent: "")
+            emptyItem.target = self
+            emptyItem.image = openWithIcon
+            return emptyItem
+        }
+
+        let parent = NSMenuItem(title: L("使用其他应用打开"), action: nil, keyEquivalent: "")
+        parent.image = openWithIcon
+
+        let submenu = NSMenu(title: L("使用其他应用打开"))
+        let selection = actionSelection(for: menuKind)
+        for app in apps {
+            let appItem = NSMenuItem(title: app.displayName, action: #selector(openWithConfiguredApplication(_:)), keyEquivalent: "")
+            appItem.target = self
+            appItem.image = openWithAppIcon(for: app)
+            let tag = nextActionSelectionTag
+            nextActionSelectionTag += 1
+            appItem.tag = tag
+            openWithActionsByTag[tag] = OpenWithMenuAction(application: app, selection: selection)
+            submenu.addItem(appItem)
+        }
+
+        parent.submenu = submenu
+        return parent
+    }
+
+    private func openWithAppIcon(for app: OpenWithApplicationDefinition) -> NSImage {
+        let iconSize = NSSize(width: 18, height: 18)
+        if let iconFileName = app.iconFileName {
+            if let cached = openWithAppIconsByFileName[iconFileName] {
+                return cached
+            }
+            let iconURL = Self.openWithAppIconsDirectory.appendingPathComponent(iconFileName)
+            if let image = NSImage(contentsOf: iconURL) {
+                image.size = iconSize
+                image.isTemplate = false
+                openWithAppIconsByFileName[iconFileName] = image
+                return image
+            }
+        }
+
+        if let appURL = resolvedOpenWithApplicationURL(for: app) {
+            let icon = NSWorkspace.shared.icon(forFile: appURL.path)
+            icon.size = iconSize
+            icon.isTemplate = false
+            return icon
+        }
+
+        let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+        let fallback = NSImage(systemSymbolName: "app", accessibilityDescription: app.displayName)?
+            .withSymbolConfiguration(config)
+            ?? NSImage()
+        fallback.isTemplate = true
+        return fallback
     }
 
     private func makeQuickActionsMenuItem(items: [NSMenuItem]) -> NSMenuItem {
@@ -706,11 +844,13 @@ final class FinderSync: FIFinderSync {
                 payload[Self.pasteActionEnabledKey] as? Bool,
                 payload[Self.cutActionEnabledKey] as? Bool,
                 payload[Self.permanentDeleteEnabledKey] as? Bool,
-                payload[Self.externalVolumeContextMenuEnabledKey] as? Bool
+                payload[Self.externalVolumeContextMenuEnabledKey] as? Bool,
+                payload[Self.openWithAppsEnabledKey] as? Bool,
+                Self.decodeOpenWithApps(payload[Self.openWithAppsKey])
             )
         }
 
-        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
     }
 
     private func settingValue(_ sharedValue: Bool?, key: String, fallback: Bool) -> Bool {
@@ -742,6 +882,23 @@ final class FinderSync: FIFinderSync {
         sharedSettingsURL
             .deletingLastPathComponent()
             .appendingPathComponent("PermanentDeleteRequests", isDirectory: true)
+    }
+
+    private static var openWithAppIconsDirectory: URL {
+        sharedSettingsURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("OpenWithAppIcons", isDirectory: true)
+    }
+
+    private static var openWithRequestsDirectory: URL {
+        sharedSettingsURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("OpenWithRequests", isDirectory: true)
+    }
+
+    private static func decodeOpenWithApps(_ value: Any?) -> [OpenWithApplicationDefinition] {
+        guard let rawApps = value as? [[String: Any]] else { return [] }
+        return rawApps.compactMap(OpenWithApplicationDefinition.init(plist:))
     }
 
     private func templateFileURL(for template: CustomTemplateDefinition) -> URL {
@@ -818,6 +975,184 @@ final class FinderSync: FIFinderSync {
                 self.openDirectoryInTerminal(URL(fileURLWithPath: path, isDirectory: true))
             }
         }
+    }
+
+    @objc private func handleEmptyOpenWithApps(_ sender: NSMenuItem) {
+        showNotice(message: L("请先在QuickDoc内添加应用程序"), opensEfficiencySettings: true)
+    }
+
+    @objc private func openWithConfiguredApplication(_ sender: NSMenuItem) {
+        guard let action = openWithActionsByTag[sender.tag] else {
+            return
+        }
+        performOnResolvedTarget { [weak self] context in
+            self?.openTargets(with: action.application, selection: action.selection, context: context)
+        }
+    }
+
+    private func openTargets(
+        with app: OpenWithApplicationDefinition,
+        selection: FinderActionSelection,
+        context: StoredMenuActionContext
+    ) {
+        let targetPaths: [String]
+        switch resolveOpenWith(selection: selection, context: context) {
+        case .cancel(let reason):
+            showError(message: FinderMenuTargetPolicy.userMessage(for: reason, action: L("使用其他应用打开")))
+            return
+        case .openPaths(let paths):
+            targetPaths = paths
+        }
+
+        let fileManager = FileManager.default
+        var targetURLs: [URL] = []
+        var needsHostFallback = false
+        for path in targetPaths {
+            var isDirectory: ObjCBool = false
+            if fileManager.fileExists(atPath: path, isDirectory: &isDirectory) {
+                targetURLs.append(URL(fileURLWithPath: path, isDirectory: isDirectory.boolValue).standardizedFileURL)
+            } else {
+                needsHostFallback = true
+                targetURLs.append(URL(fileURLWithPath: path).standardizedFileURL)
+            }
+        }
+        guard !targetURLs.isEmpty else {
+            showError(message: FinderMenuTargetPolicy.userMessage(for: .unresolved, action: L("使用其他应用打开")))
+            return
+        }
+
+        if needsHostFallback {
+            submitOpenWithRequestToMainApp(
+                app: app,
+                targetURLs: targetURLs,
+                fallbackErrorMessage: FinderMenuTargetPolicy.userMessage(for: .unresolved, action: L("使用其他应用打开"))
+            )
+            return
+        }
+
+        guard let applicationURL = resolvedOpenWithApplicationURL(for: app) else {
+            submitOpenWithRequestToMainApp(
+                app: app,
+                targetURLs: targetURLs,
+                fallbackErrorMessage: LF("未找到应用“%@”，请检查该应用是否已被移动或删除。", app.displayName)
+            )
+            return
+        }
+
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        configuration.promptsUserIfNeeded = true
+        NSWorkspace.shared.open(targetURLs, withApplicationAt: applicationURL, configuration: configuration) { [weak self] runningApplication, error in
+            if let error {
+                self?.diagnosticLog("Direct open-with failed for \(app.displayName): \(error.localizedDescription)")
+                DispatchQueue.main.async {
+                    self?.submitOpenWithRequestToMainApp(
+                        app: app,
+                        targetURLs: targetURLs,
+                        fallbackErrorMessage: LF("使用“%@”打开失败：%@", app.displayName, error.localizedDescription)
+                    )
+                }
+                return
+            }
+
+            runningApplication?.activate(options: [.activateAllWindows, .activateIgnoringOtherApps])
+            self?.diagnosticLog("Opened \(targetURLs.count) target(s) with \(app.displayName)")
+        }
+    }
+
+    private func resolvedOpenWithApplicationURL(for app: OpenWithApplicationDefinition) -> URL? {
+        if FileManager.default.fileExists(atPath: app.applicationPath) {
+            return URL(fileURLWithPath: app.applicationPath, isDirectory: true)
+        }
+        if let bundleIdentifier = app.bundleIdentifier,
+           let resolved = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier),
+           FileManager.default.fileExists(atPath: resolved.path) {
+            return resolved
+        }
+        return nil
+    }
+
+    private func submitOpenWithRequestToMainApp(
+        app: OpenWithApplicationDefinition,
+        targetURLs: [URL],
+        fallbackErrorMessage: String
+    ) {
+        do {
+            let requestID = UUID()
+            let requestDirectory = Self.openWithRequestsDirectory
+            try FileManager.default.createDirectory(
+                at: requestDirectory,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
+
+            let payload: [String: Any] = [
+                "appID": app.id,
+                "paths": targetURLs.map(\.path),
+                "createdAt": Date()
+            ]
+            let requestData = try PropertyListSerialization.data(
+                fromPropertyList: payload,
+                format: .binary,
+                options: 0
+            )
+            let requestURL = requestDirectory.appendingPathComponent("\(requestID.uuidString).plist")
+            try requestData.write(to: requestURL, options: .atomic)
+
+            var components = URLComponents()
+            components.scheme = "quickdoc"
+            components.host = Self.openWithHost
+            components.queryItems = [
+                URLQueryItem(name: Self.openWithRequestQueryKey, value: requestID.uuidString)
+            ]
+            guard let actionURL = components.url, NSWorkspace.shared.open(actionURL) else {
+                try? FileManager.default.removeItem(at: requestURL)
+                throw CocoaError(.fileNoSuchFile)
+            }
+            diagnosticLog("Forwarded open-with request for \(app.displayName) to host app")
+        } catch {
+            logger.error("Unable to forward open-with request: \(error.localizedDescription, privacy: .public)")
+            showError(message: fallbackErrorMessage)
+        }
+    }
+
+    private func resolveOpenWith(selection: FinderActionSelection, context: StoredMenuActionContext) -> FinderOpenWithPlan {
+        if context.origin == .toolbar {
+            let snapshot = queryToolbarFrontWindow()
+            let currentDirectory: String?
+            if case .directory(let path) = snapshot.directory {
+                currentDirectory = path
+            } else {
+                currentDirectory = nil
+            }
+            let selectionPlan = FinderMenuTargetPolicy.selectionForAction(
+                origin: .toolbar,
+                rememberedPaths: [],
+                liveSelection: snapshot.selection,
+                directory: snapshot.directory,
+                currentDirectoryPath: currentDirectory
+            )
+            let directoryPlan = FinderMenuTargetPolicy.directoryForAction(
+                origin: .toolbar,
+                rememberedPath: nil,
+                frontWindow: snapshot.directory
+            )
+            return FinderMenuTargetPolicy.openWithPlan(origin: .toolbar, selection: selectionPlan, directory: directoryPlan)
+        }
+
+        let selectionPlan = FinderMenuTargetPolicy.selectionForAction(
+            origin: context.origin,
+            rememberedPaths: selection.urls.map(\.standardizedFileURL.path),
+            liveSelection: .paths([]),
+            directory: .failed,
+            currentDirectoryPath: nil
+        )
+        let directoryPlan = FinderMenuTargetPolicy.directoryForAction(
+            origin: context.origin,
+            rememberedPath: context.rememberedDirectoryPath,
+            frontWindow: .failed
+        )
+        return FinderMenuTargetPolicy.openWithPlan(origin: context.origin, selection: selectionPlan, directory: directoryPlan)
     }
 
     @objc private func copyCurrentPath(_ sender: NSMenuItem) {
@@ -1383,6 +1718,31 @@ final class FinderSync: FIFinderSync {
 
         let volumeName = values.volumeName ?? directory.lastPathComponent
         return LF("宗卷“%@”当前以只读方式挂载，无法新建文件。请改用可写宗卷，或使用支持 NTFS 写入的驱动后重新挂载。", volumeName)
+    }
+
+    private func showNotice(message: String, opensEfficiencySettings: Bool) {
+        var components = URLComponents()
+        components.scheme = "quickdoc"
+        components.host = Self.finderNoticeHost
+        var queryItems = [
+            URLQueryItem(name: Self.finderErrorMessageQueryKey, value: message)
+        ]
+        if opensEfficiencySettings {
+            queryItems.append(URLQueryItem(name: Self.finderNoticeActionQueryKey, value: Self.openEfficiencyActionValue))
+        }
+        components.queryItems = queryItems
+        if let url = components.url, NSWorkspace.shared.open(url) {
+            return
+        }
+
+        DispatchQueue.main.async {
+            let alert = NSAlert()
+            alert.messageText = "QuickDoc"
+            alert.informativeText = message
+            alert.alertStyle = .informational
+            alert.addButton(withTitle: L("好的"))
+            alert.runModal()
+        }
     }
 
     private func showError(message: String) {
