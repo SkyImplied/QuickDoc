@@ -129,6 +129,15 @@ private struct ToolbarFrontWindowSnapshot {
     let selection: FinderSelectionQuery
 }
 
+private struct SettingsFileSignature: Equatable {
+    let path: String
+    let device: UInt64
+    let inode: UInt64
+    let modificationSeconds: Int64
+    let modificationNanoseconds: Int64
+    let size: Int64
+}
+
 final class FinderSync: FIFinderSync {
     private let logger = Logger(subsystem: "com.skyimplied.QuickDoc", category: "FinderSync")
     private var menuDefinitionsByTag: [Int: FileDefinition] = [:]
@@ -204,6 +213,9 @@ final class FinderSync: FIFinderSync {
         ?? NSImage()
     }()
     private var menuItemIconsByID: [String: NSImage] = [:]
+    private var cachedSharedSettings: SharedSettings?
+    private var cachedSettingsFileSignature: SettingsFileSignature?
+    private var lastMonitoredSettingsSignature: SettingsFileSignature?
     private var cachedSelectedItemURLs: [URL]?
     private var cachedPasteboardChangeCount = -1
     private var cachedPasteboardURLs: [URL] = []
@@ -451,7 +463,7 @@ final class FinderSync: FIFinderSync {
     }
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
-        refreshMonitoredDirectories(reason: "menu request \(menuKind.rawValue)")
+        refreshMonitoredDirectoriesIfSettingsFileChanged()
         diagnosticLog("Finder requested menu kind \(menuKind.rawValue)")
         switch menuKind {
         case .contextualMenuForContainer, .contextualMenuForItems, .toolbarItemMenu:
@@ -466,7 +478,13 @@ final class FinderSync: FIFinderSync {
         refreshMonitoredDirectories(reason: "begin observing \(url.path)")
     }
 
+    private func refreshMonitoredDirectoriesIfSettingsFileChanged() {
+        guard Self.settingsFileSignature() != lastMonitoredSettingsSignature else { return }
+        refreshMonitoredDirectories(reason: "settings file changed")
+    }
+
     fileprivate func refreshMonitoredDirectories(reason: String) {
+        lastMonitoredSettingsSignature = Self.settingsFileSignature()
         let monitoredURLs = monitoredDirectoryURLs()
         let monitoredURLSet = Set(monitoredURLs)
         let finderSyncController = FIFinderSyncController.default()
@@ -861,7 +879,35 @@ final class FinderSync: FIFinderSync {
         return orderedDefinitions + remainingDefinitions
     }
 
+    private static func settingsFileSignature() -> SettingsFileSignature? {
+        for url in sharedSettingsURLs {
+            var info = stat()
+            let succeeded = url.path.withCString { stat($0, &info) == 0 }
+            guard succeeded else { continue }
+            return SettingsFileSignature(
+                path: url.path,
+                device: UInt64(info.st_dev),
+                inode: UInt64(info.st_ino),
+                modificationSeconds: Int64(info.st_mtimespec.tv_sec),
+                modificationNanoseconds: Int64(info.st_mtimespec.tv_nsec),
+                size: Int64(info.st_size)
+            )
+        }
+        return nil
+    }
+
     private func readSharedSettings() -> SharedSettings {
+        let signature = Self.settingsFileSignature()
+        if let cachedSharedSettings, signature == cachedSettingsFileSignature {
+            return cachedSharedSettings
+        }
+        let settings = loadSharedSettingsFromDisk()
+        cachedSharedSettings = settings
+        cachedSettingsFileSignature = signature
+        return settings
+    }
+
+    private func loadSharedSettingsFromDisk() -> SharedSettings {
         for url in Self.sharedSettingsURLs {
             guard let data = try? Data(contentsOf: url),
                   let payload = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
