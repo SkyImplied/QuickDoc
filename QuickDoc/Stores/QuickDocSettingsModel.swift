@@ -191,9 +191,23 @@ final class QuickDocSettingsModel: ObservableObject {
         }
     }
 
+    @Published var contextMenuIconsEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(contextMenuIconsEnabled, forKey: Self.contextMenuIconsEnabledKey)
+            writeSharedSettings()
+        }
+    }
+
     @Published var openWithAppsEnabled: Bool {
         didSet {
             UserDefaults.standard.set(openWithAppsEnabled, forKey: Self.openWithAppsEnabledKey)
+            writeSharedSettings()
+        }
+    }
+
+    @Published var simplifiedMenuNames: Bool {
+        didSet {
+            UserDefaults.standard.set(simplifiedMenuNames, forKey: Self.simplifiedMenuNamesKey)
             writeSharedSettings()
         }
     }
@@ -235,6 +249,8 @@ final class QuickDocSettingsModel: ObservableObject {
     private static let cutActionEnabledKey = "cutActionEnabled"
     private static let permanentDeleteEnabledKey = "permanentDeleteEnabled"
     private static let externalVolumeContextMenuEnabledKey = "externalVolumeContextMenuEnabled"
+    private static let contextMenuIconsEnabledKey = "contextMenuIconsEnabled"
+    private static let simplifiedMenuNamesKey = "simplifiedMenuNames"
     private static let openWithAppsEnabledKey = "openWithAppsEnabled"
     private static let openWithAppsKey = "openWithApps"
     private static let settingsDidChangeNotification = "com.skyimplied.QuickDoc.settingsDidChange" as CFString
@@ -285,6 +301,8 @@ final class QuickDocSettingsModel: ObservableObject {
         cutActionEnabled = true
         permanentDeleteEnabled = previewPermanentDeleteEnabled
         externalVolumeContextMenuEnabled = false
+        contextMenuIconsEnabled = true
+        simplifiedMenuNames = false
         openWithAppsEnabled = previewOpenWithAppsEnabled
         openWithApps = previewOpenWithApps
         enabledFileTypes = Set(previewEnabledFileTypeIDs ?? defaultTypes)
@@ -309,6 +327,8 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.cutActionEnabledKey: true,
             Self.permanentDeleteEnabledKey: false,
             Self.externalVolumeContextMenuEnabledKey: false,
+            Self.contextMenuIconsEnabledKey: true,
+            Self.simplifiedMenuNamesKey: false,
             Self.openWithAppsEnabledKey: false,
             Self.openWithAppsKey: [],
             Self.enabledFileTypesKey: defaultTypes,
@@ -336,6 +356,8 @@ final class QuickDocSettingsModel: ObservableObject {
         cutActionEnabled = sharedSettings.cutActionEnabled ?? UserDefaults.standard.object(forKey: Self.cutActionEnabledKey) as? Bool ?? true
         permanentDeleteEnabled = sharedSettings.permanentDeleteEnabled ?? UserDefaults.standard.object(forKey: Self.permanentDeleteEnabledKey) as? Bool ?? false
         externalVolumeContextMenuEnabled = sharedSettings.externalVolumeContextMenuEnabled ?? UserDefaults.standard.object(forKey: Self.externalVolumeContextMenuEnabledKey) as? Bool ?? false
+        contextMenuIconsEnabled = sharedSettings.contextMenuIconsEnabled ?? UserDefaults.standard.object(forKey: Self.contextMenuIconsEnabledKey) as? Bool ?? true
+        simplifiedMenuNames = sharedSettings.simplifiedMenuNames ?? UserDefaults.standard.object(forKey: Self.simplifiedMenuNamesKey) as? Bool ?? false
         openWithAppsEnabled = sharedSettings.openWithAppsEnabled ?? UserDefaults.standard.object(forKey: Self.openWithAppsEnabledKey) as? Bool ?? false
         let storedOpenWithApps = sharedSettings.openWithApps
             ?? Self.decodeOpenWithApps(UserDefaults.standard.array(forKey: Self.openWithAppsKey))
@@ -477,13 +499,13 @@ final class QuickDocSettingsModel: ObservableObject {
 
     func menuTitle(forTemplateFileTypeID fileTypeID: String) -> String? {
         if let builtIn = quickDocFileTypes.first(where: { $0.id == fileTypeID }) {
-            return builtIn.menuTitle
+            return simplifiedMenuNames ? builtIn.shortMenuTitle : builtIn.menuTitle
         }
 
         guard fileTypeID.hasPrefix(Self.customMenuIDPrefix) else { return nil }
         let fileExtension = String(fileTypeID.dropFirst(Self.customMenuIDPrefix.count))
         guard customExtensions.contains(fileExtension) else { return nil }
-        return LF("新建 %@ 文件", fileExtension.uppercased())
+        return simplifiedMenuNames ? fileExtension.uppercased() : LF("新建 %@ 文件", fileExtension.uppercased())
     }
 
     func chooseTerminalApplication() {
@@ -1511,6 +1533,8 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.cutActionEnabledKey: cutActionEnabled,
             Self.permanentDeleteEnabledKey: permanentDeleteEnabled,
             Self.externalVolumeContextMenuEnabledKey: externalVolumeContextMenuEnabled,
+            Self.contextMenuIconsEnabledKey: contextMenuIconsEnabled,
+            Self.simplifiedMenuNamesKey: simplifiedMenuNames,
             Self.openWithAppsEnabledKey: openWithAppsEnabled,
             Self.openWithAppsKey: openWithApps.map(\.plistRepresentation)
         ]
@@ -1541,12 +1565,14 @@ final class QuickDocSettingsModel: ObservableObject {
         cutActionEnabled: Bool?,
         permanentDeleteEnabled: Bool?,
         externalVolumeContextMenuEnabled: Bool?,
+        contextMenuIconsEnabled: Bool?,
+        simplifiedMenuNames: Bool?,
         openWithAppsEnabled: Bool?,
         openWithApps: [OpenWithApplication]?
     ) {
         guard let data = try? Data(contentsOf: sharedSettingsURL),
               let payload = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
         }
 
         return (
@@ -1564,6 +1590,8 @@ final class QuickDocSettingsModel: ObservableObject {
             payload[cutActionEnabledKey] as? Bool,
             payload[permanentDeleteEnabledKey] as? Bool,
             payload[externalVolumeContextMenuEnabledKey] as? Bool,
+            payload[contextMenuIconsEnabledKey] as? Bool,
+            payload[simplifiedMenuNamesKey] as? Bool,
             payload[openWithAppsEnabledKey] as? Bool,
             payload[openWithAppsKey].map(decodeOpenWithApps)
         )
@@ -1764,7 +1792,7 @@ final class QuickDocSettingsModel: ObservableObject {
         if let builtIn = quickDocFileTypes.first(where: { $0.id == id }) {
             return MenuPreviewItem(
                 id: id,
-                title: builtIn.menuTitle,
+                title: simplifiedMenuNames ? builtIn.shortMenuTitle : builtIn.menuTitle,
                 templateCount: customTemplates.filter {
                     $0.fileTypeID == id && $0.isVisibleInContextMenu && customTemplateFileExists($0)
                 }.count
@@ -1776,7 +1804,7 @@ final class QuickDocSettingsModel: ObservableObject {
         guard customExtensions.contains(fileExtension) else { return nil }
         return MenuPreviewItem(
             id: id,
-            title: LF("新建 %@ 文件", fileExtension.uppercased()),
+            title: simplifiedMenuNames ? fileExtension.uppercased() : LF("新建 %@ 文件", fileExtension.uppercased()),
             templateCount: customTemplates.filter {
                 $0.fileTypeID == id && $0.isVisibleInContextMenu && customTemplateFileExists($0)
             }.count

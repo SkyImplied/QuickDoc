@@ -108,6 +108,8 @@ private typealias SharedSettings = (
     cutActionEnabled: Bool?,
     permanentDeleteEnabled: Bool?,
     externalVolumeContextMenuEnabled: Bool?,
+    contextMenuIconsEnabled: Bool?,
+    simplifiedMenuNames: Bool?,
     openWithAppsEnabled: Bool?,
     openWithApps: [OpenWithApplicationDefinition]?
 )
@@ -214,6 +216,9 @@ final class FinderSync: FIFinderSync {
     private var cachedSharedSettings: SharedSettings?
     private var cachedSettingsFileSignature: SettingsFileSignature?
     private var lastMonitoredSettingsSignature: SettingsFileSignature?
+    private var cachedSelectedItemURLs: [URL]?
+    private var cachedPasteboardChangeCount = -1
+    private var cachedPasteboardURLs: [URL] = []
     private var openWithAppIconsByFileName: [String: NSImage] = [:]
 
     private static let enabledFileTypesKey = "enabledFileTypes"
@@ -230,6 +235,8 @@ final class FinderSync: FIFinderSync {
     private static let cutActionEnabledKey = "cutActionEnabled"
     private static let permanentDeleteEnabledKey = "permanentDeleteEnabled"
     private static let externalVolumeContextMenuEnabledKey = FinderMenuTargetPolicy.externalVolumeContextMenuEnabledKey
+    private static let contextMenuIconsEnabledKey = "contextMenuIconsEnabled"
+    private static let simplifiedMenuNamesKey = "simplifiedMenuNames"
     private static let openWithAppsEnabledKey = FinderMenuTargetPolicy.openWithAppsEnabledKey
     private static let openWithAppsKey = FinderMenuTargetPolicy.openWithAppsKey
     private static let settingsDidChangeNotification = CFNotificationName(quickDocSettingsDidChangeNotification)
@@ -263,6 +270,20 @@ final class FinderSync: FIFinderSync {
         "html": "html",
         "sh": "shell",
         "rtf": "rtf"
+    ]
+    private static let builtInShortTitleKeys: [String: String] = [
+        "txt": "TXT",
+        "md": "Markdown",
+        "docx": "Word",
+        "xlsx": "Excel",
+        "csv": "CSV",
+        "pptx": "PowerPoint",
+        "json": "JSON",
+        "blank": "空白文件",
+        "py": "Python",
+        "html": "HTML",
+        "sh": "Shell",
+        "rtf": "RTF"
     ]
     private static var resourceBundle: Bundle {
         Bundle(for: FinderSync.self)
@@ -480,6 +501,7 @@ final class FinderSync: FIFinderSync {
         let menu = NSMenu(title: "QuickDoc")
         menuDefinitionsByTag.removeAll()
         actionSelectionsByTag.removeAll()
+        cachedSelectedItemURLs = nil
         openWithActionsByTag.removeAll()
         let origin = FinderMenuOrigin(menuKind)
         let rememberedDirectory = resolveMenuTargetDirectory(for: origin)
@@ -498,33 +520,38 @@ final class FinderSync: FIFinderSync {
     private func buildActionItems(menuKind: FIMenuKind) -> [NSMenuItem] {
         var items: [NSMenuItem] = []
         let sharedSettings = readSharedSettings()
+        let showsIcons = settingValue(sharedSettings.contextMenuIconsEnabled, key: Self.contextMenuIconsEnabledKey, fallback: true)
+        let simplifiedNames = settingValue(sharedSettings.simplifiedMenuNames, key: Self.simplifiedMenuNamesKey, fallback: false)
 
         let parent = NSMenuItem(title: L("新建文件"), action: nil, keyEquivalent: "")
-        parent.image = menuIcon
+        parent.image = showsIcons ? menuIcon : nil
         let submenu = NSMenu(title: L("新建文件"))
         var nextTag = 0
 
         enabledDefinitions(sharedSettings: sharedSettings).forEach { definition in
             let templates = contextMenuCustomTemplates(for: definition, sharedSettings: sharedSettings)
+            let title = localizedMenuTitle(definition, simplifiedNames: simplifiedNames)
             if templates.isEmpty {
                 addCreateItem(
-                    title: localizedBuiltInTitle(definition),
+                    title: title,
                     definition: definition,
                     iconDefinition: definition,
+                    showsIcons: showsIcons,
                     to: submenu,
                     nextTag: &nextTag
                 )
                 return
             }
 
-            let typeItem = NSMenuItem(title: localizedBuiltInTitle(definition), action: nil, keyEquivalent: "")
-            configureIcon(for: typeItem, definition: definition)
+            let typeItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            configureIcon(for: typeItem, definition: definition, showsIcons: showsIcons)
 
-            let templateMenu = NSMenu(title: localizedBuiltInTitle(definition))
+            let templateMenu = NSMenu(title: title)
             addCreateItem(
                 title: L("空白默认文档"),
                 definition: definition,
                 iconDefinition: definition,
+                showsIcons: showsIcons,
                 to: templateMenu,
                 nextTag: &nextTag
             )
@@ -532,7 +559,7 @@ final class FinderSync: FIFinderSync {
                 guard FileManager.default.fileExists(atPath: templateFileURL(for: template).path) else {
                     let missingItem = NSMenuItem(title: LF("%@（文件缺失）", template.displayName), action: nil, keyEquivalent: "")
                     missingItem.isEnabled = false
-                    configureIcon(for: missingItem, definition: definition)
+                    configureIcon(for: missingItem, definition: definition, showsIcons: showsIcons)
                     templateMenu.addItem(missingItem)
                     diagnosticLog("Custom template file missing: \(template.displayName) -> \(templateFileURL(for: template).path)")
                     return
@@ -549,6 +576,7 @@ final class FinderSync: FIFinderSync {
                     title: template.displayName,
                     definition: templateDefinition,
                     iconDefinition: definition,
+                    showsIcons: showsIcons,
                     to: templateMenu,
                     nextTag: &nextTag
                 )
@@ -570,34 +598,34 @@ final class FinderSync: FIFinderSync {
         if settingValue(sharedSettings.terminalDirectEnabled, key: Self.terminalDirectEnabledKey, fallback: true) {
             let terminalItem = NSMenuItem(title: L("在终端中打开"), action: #selector(openInTerminal(_:)), keyEquivalent: "")
             terminalItem.target = self
-            terminalItem.image = terminalIcon
+            terminalItem.image = showsIcons ? terminalIcon : nil
             items.append(terminalItem)
         }
 
         if FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: sharedSettings.openWithAppsEnabled) {
-            items.append(makeOpenWithMenuItem(menuKind: menuKind, sharedSettings: sharedSettings))
+            items.append(makeOpenWithMenuItem(menuKind: menuKind, sharedSettings: sharedSettings, showsIcons: showsIcons))
         }
 
         if settingValue(sharedSettings.pathCopyEnabled, key: Self.pathCopyEnabledKey, fallback: true) {
             let pathItem = NSMenuItem(title: L("复制当前路径"), action: #selector(copyCurrentPath(_:)), keyEquivalent: "")
             pathItem.target = self
-            pathItem.image = pathCopyIcon
+            pathItem.image = showsIcons ? pathCopyIcon : nil
             items.append(pathItem)
         }
 
-        let quickActionItems = makeQuickActionMenuItems(menuKind: menuKind, sharedSettings: sharedSettings)
+        let quickActionItems = makeQuickActionMenuItems(menuKind: menuKind, sharedSettings: sharedSettings, showsIcons: showsIcons)
         if !quickActionItems.isEmpty {
             if settingValue(sharedSettings.quickActionsExpanded, key: Self.quickActionsExpandedKey, fallback: false) {
                 items.append(contentsOf: quickActionItems)
             } else {
-                items.append(makeQuickActionsMenuItem(items: quickActionItems))
+                items.append(makeQuickActionsMenuItem(items: quickActionItems, showsIcons: showsIcons))
             }
         }
 
         return items
     }
 
-    private func makeOpenWithMenuItem(menuKind: FIMenuKind, sharedSettings: SharedSettings) -> NSMenuItem {
+    private func makeOpenWithMenuItem(menuKind: FIMenuKind, sharedSettings: SharedSettings, showsIcons: Bool) -> NSMenuItem {
         let apps = sharedSettings.openWithApps ?? []
         let activeIconFiles = Set(apps.compactMap(\.iconFileName))
         openWithAppIconsByFileName = openWithAppIconsByFileName.filter { activeIconFiles.contains($0.key) }
@@ -605,19 +633,19 @@ final class FinderSync: FIFinderSync {
         guard !apps.isEmpty else {
             let emptyItem = NSMenuItem(title: L("使用其他应用打开"), action: #selector(handleEmptyOpenWithApps(_:)), keyEquivalent: "")
             emptyItem.target = self
-            emptyItem.image = openWithIcon
+            emptyItem.image = showsIcons ? openWithIcon : nil
             return emptyItem
         }
 
         let parent = NSMenuItem(title: L("使用其他应用打开"), action: nil, keyEquivalent: "")
-        parent.image = openWithIcon
+        parent.image = showsIcons ? openWithIcon : nil
 
         let submenu = NSMenu(title: L("使用其他应用打开"))
         let selection = actionSelection(for: menuKind)
         for app in apps {
             let appItem = NSMenuItem(title: app.displayName, action: #selector(openWithConfiguredApplication(_:)), keyEquivalent: "")
             appItem.target = self
-            appItem.image = openWithAppIcon(for: app)
+            appItem.image = showsIcons ? openWithAppIcon(for: app) : nil
             let tag = nextActionSelectionTag
             nextActionSelectionTag += 1
             appItem.tag = tag
@@ -659,9 +687,9 @@ final class FinderSync: FIFinderSync {
         return fallback
     }
 
-    private func makeQuickActionsMenuItem(items: [NSMenuItem]) -> NSMenuItem {
+    private func makeQuickActionsMenuItem(items: [NSMenuItem], showsIcons: Bool) -> NSMenuItem {
         let parent = NSMenuItem(title: L("快捷操作"), action: nil, keyEquivalent: "")
-        parent.image = quickActionsIcon
+        parent.image = showsIcons ? quickActionsIcon : nil
 
         let submenu = NSMenu(title: L("快捷操作"))
         items.forEach { submenu.addItem($0) }
@@ -670,7 +698,11 @@ final class FinderSync: FIFinderSync {
         return parent
     }
 
-    private func makeQuickActionMenuItems(menuKind: FIMenuKind, sharedSettings: SharedSettings) -> [NSMenuItem] {
+    private func makeQuickActionMenuItems(menuKind: FIMenuKind, sharedSettings: SharedSettings, showsIcons: Bool) -> [NSMenuItem] {
+        let quickActionsEnabled = settingValue(sharedSettings.quickActionsEnabled, key: Self.quickActionsEnabledKey, fallback: true)
+        let permanentDeleteEnabled = settingValue(sharedSettings.permanentDeleteEnabled, key: Self.permanentDeleteEnabledKey, fallback: false)
+        guard quickActionsEnabled || permanentDeleteEnabled else { return [] }
+
         let actionSelection = actionSelection(for: menuKind)
         let selectionActionsEnabled = FinderMenuTargetPolicy.selectionActionsEnabled(
             origin: FinderMenuOrigin(menuKind),
@@ -678,11 +710,11 @@ final class FinderSync: FIFinderSync {
         )
         var items: [NSMenuItem] = []
 
-        if settingValue(sharedSettings.quickActionsEnabled, key: Self.quickActionsEnabledKey, fallback: true) {
+        if quickActionsEnabled {
             if settingValue(sharedSettings.copyActionEnabled, key: Self.copyActionEnabledKey, fallback: true) {
                 let copyItem = NSMenuItem(title: L("拷贝"), action: #selector(copySelectedItems(_:)), keyEquivalent: "")
                 copyItem.target = self
-                copyItem.image = copyActionIcon
+                copyItem.image = showsIcons ? copyActionIcon : nil
                 bind(actionSelection, to: copyItem)
                 copyItem.isEnabled = selectionActionsEnabled
                 items.append(copyItem)
@@ -691,7 +723,7 @@ final class FinderSync: FIFinderSync {
             if settingValue(sharedSettings.pasteActionEnabled, key: Self.pasteActionEnabledKey, fallback: true) {
                 let pasteItem = NSMenuItem(title: L("粘贴"), action: #selector(pasteItems(_:)), keyEquivalent: "")
                 pasteItem.target = self
-                pasteItem.image = pasteActionIcon
+                pasteItem.image = showsIcons ? pasteActionIcon : nil
                 pasteItem.isEnabled = !pasteboardFileURLs().isEmpty
                 items.append(pasteItem)
             }
@@ -699,17 +731,17 @@ final class FinderSync: FIFinderSync {
             if settingValue(sharedSettings.cutActionEnabled, key: Self.cutActionEnabledKey, fallback: true) {
                 let cutItem = NSMenuItem(title: L("剪切"), action: #selector(cutSelectedItems(_:)), keyEquivalent: "")
                 cutItem.target = self
-                cutItem.image = cutActionIcon
+                cutItem.image = showsIcons ? cutActionIcon : nil
                 bind(actionSelection, to: cutItem)
                 cutItem.isEnabled = selectionActionsEnabled
                 items.append(cutItem)
             }
         }
 
-        if settingValue(sharedSettings.permanentDeleteEnabled, key: Self.permanentDeleteEnabledKey, fallback: false) {
+        if permanentDeleteEnabled {
             let deleteItem = NSMenuItem(title: L("彻底删除"), action: #selector(permanentlyDeleteSelectedItems(_:)), keyEquivalent: "")
             deleteItem.target = self
-            deleteItem.image = permanentDeleteIcon
+            deleteItem.image = showsIcons ? permanentDeleteIcon : nil
             bind(actionSelection, to: deleteItem)
             deleteItem.isEnabled = selectionActionsEnabled
             items.append(deleteItem)
@@ -729,19 +761,25 @@ final class FinderSync: FIFinderSync {
         title: String,
         definition: FileDefinition,
         iconDefinition: FileDefinition,
+        showsIcons: Bool,
         to menu: NSMenu,
         nextTag: inout Int
     ) {
         let item = NSMenuItem(title: title, action: #selector(createConfiguredFile(_:)), keyEquivalent: "")
         item.target = self
         item.tag = nextTag
-        configureIcon(for: item, definition: iconDefinition)
+        configureIcon(for: item, definition: iconDefinition, showsIcons: showsIcons)
         menuDefinitionsByTag[nextTag] = definition
         nextTag += 1
         menu.addItem(item)
     }
 
-    private func configureIcon(for item: NSMenuItem, definition: FileDefinition) {
+    private func configureIcon(for item: NSMenuItem, definition: FileDefinition, showsIcons: Bool) {
+        guard showsIcons else {
+            item.image = nil
+            return
+        }
+
         guard let icon = menuItemIcon(for: definition) else {
             item.image = NSImage(systemSymbolName: "doc", accessibilityDescription: localizedBuiltInTitle(definition))
             return
@@ -891,19 +929,21 @@ final class FinderSync: FIFinderSync {
                 payload[Self.cutActionEnabledKey] as? Bool,
                 payload[Self.permanentDeleteEnabledKey] as? Bool,
                 payload[Self.externalVolumeContextMenuEnabledKey] as? Bool,
+                payload[Self.contextMenuIconsEnabledKey] as? Bool,
+                payload[Self.simplifiedMenuNamesKey] as? Bool,
                 payload[Self.openWithAppsEnabledKey] as? Bool,
                 Self.decodeOpenWithApps(payload[Self.openWithAppsKey])
             )
         }
 
-        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
     }
 
     private func settingValue(_ sharedValue: Bool?, key: String, fallback: Bool) -> Bool {
         sharedValue ?? UserDefaults.standard.object(forKey: key) as? Bool ?? fallback
     }
 
-    private static var sharedSettingsURLs: [URL] {
+    private static let sharedSettingsURLs: [URL] = {
         let username = NSUserName()
         return [
             URL(fileURLWithPath: "/Users/\(username)")
@@ -911,24 +951,17 @@ final class FinderSync: FIFinderSync {
             FileManager.default.homeDirectoryForCurrentUser
                 .appendingPathComponent("Library/Application Support/QuickDoc/settings.plist")
         ]
-    }
+    }()
 
-    private static var sharedSettingsURL: URL {
-        URL(fileURLWithPath: "/Users/\(NSUserName())")
-            .appendingPathComponent("Library/Application Support/QuickDoc/settings.plist")
-    }
+    private static let sharedSettingsURL: URL = sharedSettingsURLs[0]
 
-    private static var customTemplatesDirectory: URL {
-        sharedSettingsURL
-            .deletingLastPathComponent()
-            .appendingPathComponent("Templates", isDirectory: true)
-    }
+    private static let customTemplatesDirectory: URL = sharedSettingsURL
+        .deletingLastPathComponent()
+        .appendingPathComponent("Templates", isDirectory: true)
 
-    private static var permanentDeleteRequestsDirectory: URL {
-        sharedSettingsURL
-            .deletingLastPathComponent()
-            .appendingPathComponent("PermanentDeleteRequests", isDirectory: true)
-    }
+    private static let permanentDeleteRequestsDirectory: URL = sharedSettingsURL
+        .deletingLastPathComponent()
+        .appendingPathComponent("PermanentDeleteRequests", isDirectory: true)
 
     private static var openWithAppIconsDirectory: URL {
         sharedSettingsURL
@@ -1370,10 +1403,19 @@ final class FinderSync: FIFinderSync {
     }
 
     private func pasteboardFileURLs() -> [URL] {
+        let pasteboard = NSPasteboard.general
+        let changeCount = pasteboard.changeCount
+        if changeCount == cachedPasteboardChangeCount {
+            return cachedPasteboardURLs
+        }
+
         let options: [NSPasteboard.ReadingOptionKey: Any] = [
             .urlReadingFileURLsOnly: true
         ]
-        return (NSPasteboard.general.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
+        let urls = (pasteboard.readObjects(forClasses: [NSURL.self], options: options) as? [URL]) ?? []
+        cachedPasteboardChangeCount = changeCount
+        cachedPasteboardURLs = urls
+        return urls
     }
 
     private func performOnResolvedTarget(_ work: @escaping (StoredMenuActionContext) -> Void) {
@@ -1505,11 +1547,15 @@ final class FinderSync: FIFinderSync {
         // This value is only meaningful during menu(for:) or its action.
         // A nil result must not fall back to AppleScript: menu construction
         // calls this method while Finder is waiting for the menu.
-        guard let selectedURLs = FIFinderSyncController.default().selectedItemURLs(),
-              !selectedURLs.isEmpty else {
+        if let cachedSelectedItemURLs {
+            return cachedSelectedItemURLs
+        }
+        guard let selectedURLs = FIFinderSyncController.default().selectedItemURLs() else {
+            cachedSelectedItemURLs = []
             return []
         }
-        return selectedURLs.map(\.standardizedFileURL)
+        cachedSelectedItemURLs = selectedURLs
+        return selectedURLs
     }
 
     private func actionSelection(for menuKind: FIMenuKind) -> FinderActionSelection {
@@ -1738,6 +1784,18 @@ final class FinderSync: FIFinderSync {
         return L(definition.title)
     }
 
+    private func localizedMenuTitle(_ definition: FileDefinition, simplifiedNames: Bool) -> String {
+        guard simplifiedNames else { return localizedBuiltInTitle(definition) }
+
+        if let shortTitleKey = Self.builtInShortTitleKeys[definition.id] {
+            return L(shortTitleKey)
+        }
+        if definition.id.hasPrefix("custom."), let pathExtension = definition.pathExtension {
+            return pathExtension.uppercased()
+        }
+        return definition.title
+    }
+
     private func localizedBaseName(_ definition: FileDefinition) -> String {
         if definition.id.hasPrefix("custom.") || definition.id.hasPrefix("template.") {
             return definition.baseName
@@ -1809,8 +1867,9 @@ final class FinderSync: FIFinderSync {
         alert.runModal()
     }
 
-    private func diagnosticLog(_ message: String) {
+    private func diagnosticLog(_ message: @autoclosure () -> String) {
         guard Self.diagnosticsEnabled else { return }
+        let message = message()
 
         let timestamp = ISO8601DateFormatter().string(from: Date())
         let line = "[\(timestamp)] \(message)\n"

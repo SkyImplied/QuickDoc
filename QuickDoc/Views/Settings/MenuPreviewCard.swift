@@ -19,6 +19,26 @@ struct MenuPreviewCard: View {
 
             GlassSection {
                 VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("简化菜单名称"))
+                                .font(.body)
+                            Text(L("开启后只显示格式名称，例如“Word”“PowerPoint”。"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        Toggle("", isOn: $model.simplifiedMenuNames)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .accessibilityLabel(L("简化菜单名称"))
+                    }
+                    .padding(.vertical, 4)
+
+                    Divider()
+
                     Text(isEditingOrder ? L("用右侧箭头调整，松开后立即生效。") : L("当前「新建文件」菜单。带模板的项目会展开子菜单。"))
                         .font(.caption)
                         .foregroundStyle(.secondary)
@@ -32,10 +52,12 @@ struct MenuPreviewCard: View {
     private var finderMenu: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "doc.badge.plus")
-                    .font(.system(size: 15, weight: .medium))
-                    .foregroundStyle(Color.accentColor)
-                    .frame(width: 22)
+                if model.contextMenuIconsEnabled {
+                    Image(systemName: "doc.badge.plus")
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 22)
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(L("新建文件"))
@@ -76,6 +98,7 @@ struct MenuPreviewCard: View {
                                 position: index,
                                 totalCount: model.menuPreviewItems.count,
                                 isEditing: isEditingOrder,
+                                showsIcon: model.contextMenuIconsEnabled,
                                 onMoveUp: { moveItem(at: index, offset: -1) },
                                 onMoveDown: { moveItem(at: index, offset: 1) }
                             )
@@ -123,6 +146,7 @@ struct PreviewMenuRow: View {
     let position: Int
     let totalCount: Int
     let isEditing: Bool
+    let showsIcon: Bool
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
 
@@ -135,8 +159,10 @@ struct PreviewMenuRow: View {
                     .frame(width: 18)
             }
 
-            previewIcon
-                .frame(width: 18, height: 18)
+            if showsIcon {
+                previewIcon
+                    .frame(width: 18, height: 18)
+            }
 
             Text(item.title)
                 .font(.callout)
@@ -198,4 +224,3 @@ struct PreviewMenuRow: View {
         }
     }
 }
-
