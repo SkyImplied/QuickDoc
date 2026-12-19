@@ -179,20 +179,34 @@ private struct FinderContextMenuDemo: View {
             DemoMenuRow(
                 title: L("新建文件"),
                 resourceName: "新建文件icon",
+                showsIcon: model.contextMenuIconsEnabled,
                 hasSubmenu: true,
                 isHighlighted: elapsed >= 2.65 && elapsed < 7.15
             )
 
             if model.terminalDirectEnabled {
-                DemoMenuRow(title: L("在终端中打开"), resourceName: "终端直达")
+                DemoMenuRow(
+                    title: L("在终端中打开"),
+                    resourceName: "终端直达",
+                    showsIcon: model.contextMenuIconsEnabled
+                )
             }
 
             if model.pathCopyEnabled {
-                DemoMenuRow(title: L("复制当前路径"), resourceName: "文件路径")
+                DemoMenuRow(
+                    title: L("复制当前路径"),
+                    resourceName: "文件路径",
+                    showsIcon: model.contextMenuIconsEnabled
+                )
             }
 
             if model.quickActionsEnabled || model.permanentDeleteEnabled {
-                DemoMenuRow(title: L("快捷操作"), resourceName: "快捷操作", hasSubmenu: true)
+                DemoMenuRow(
+                    title: L("快捷操作"),
+                    resourceName: "快捷操作",
+                    showsIcon: model.contextMenuIconsEnabled,
+                    hasSubmenu: true
+                )
             }
         }
     }
@@ -202,13 +216,19 @@ private struct FinderContextMenuDemo: View {
             let items = Array(model.menuPreviewItems.prefix(6))
 
             if items.isEmpty {
-                DemoMenuRow(title: L("未启用新建文件类型"), systemImage: "doc", isEnabled: false)
+                DemoMenuRow(
+                    title: L("未启用新建文件类型"),
+                    systemImage: "doc",
+                    showsIcon: model.contextMenuIconsEnabled,
+                    isEnabled: false
+                )
             } else {
                 ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                     DemoMenuRow(
                         title: item.title,
                         resourceName: resourceName(for: item.id),
                         systemImage: "doc",
+                        showsIcon: model.contextMenuIconsEnabled,
                         hasSubmenu: item.templateCount > 0,
                         isHighlighted: index == 0 && elapsed >= 5.15 && elapsed < 7.15
                     )
@@ -674,6 +694,7 @@ private struct DemoMenuRow: View {
     var resourceName: String?
     var systemImage: String?
     var state: Bool?
+    var showsIcon = true
     var hasSubmenu = false
     var isEnabled = true
     var isHighlighted = false
@@ -690,13 +711,16 @@ private struct DemoMenuRow: View {
                         Color.clear
                             .frame(width: 12, height: 12)
                     }
-                } else {
+                } else if showsIcon {
                     DemoResourceIcon(
                         resourceName: resourceName,
                         fallbackSystemImage: systemImage ?? "circle",
                         size: 12
                     )
                     .frame(width: 12)
+                } else {
+                    Color.clear
+                        .frame(width: 12, height: 12)
                 }
             }
 
