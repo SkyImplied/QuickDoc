@@ -11,8 +11,35 @@ struct GeneralSettingsPage: View {
 
             DisplayModeSettingsCard()
             AppearanceSettingsCard()
+            ContextMenuSettingsCard()
             SoftwareUpdateSettingsCard()
             LanguageSettingsCard()
+        }
+    }
+}
+
+private struct ContextMenuSettingsCard: View {
+    @EnvironmentObject private var model: QuickDocSettingsModel
+
+    var body: some View {
+        SettingsGroup(title: L("右键菜单"), systemImage: "cursorarrow.click.2") {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(L("右键菜单显示图标"))
+                        .font(.body)
+                    Text(L("关闭后，Finder 右键菜单中的 QuickDoc 项目将不显示图标。"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 12)
+                Toggle("", isOn: $model.contextMenuIconsEnabled)
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .accessibilityLabel(L("右键菜单显示图标"))
+            }
+            .padding(.vertical, 4)
         }
     }
 }
@@ -210,4 +237,3 @@ struct SettingsSectionTitle: View {
         }
     }
 }
-

@@ -133,16 +133,26 @@ struct FileType: Identifiable, Hashable {
     let id: String
     private let storedTitle: String
     private let storedMenuTitle: String
+    private let storedShortMenuTitle: String
     let pathExtension: String?
     let enabledByDefault: Bool
 
     var title: String { L(storedTitle) }
     var menuTitle: String { L(storedMenuTitle) }
+    var shortMenuTitle: String { L(storedShortMenuTitle) }
 
-    init(id: String, title: String, menuTitle: String, pathExtension: String?, enabledByDefault: Bool) {
+    init(
+        id: String,
+        title: String,
+        menuTitle: String,
+        shortMenuTitle: String,
+        pathExtension: String?,
+        enabledByDefault: Bool
+    ) {
         self.id = id
         self.storedTitle = title
         self.storedMenuTitle = menuTitle
+        self.storedShortMenuTitle = shortMenuTitle
         self.pathExtension = pathExtension
         self.enabledByDefault = enabledByDefault
     }
