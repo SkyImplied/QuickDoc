@@ -419,6 +419,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             return
         }
 
+        if url.host == "archive", let id = UUID(uuidString: url.lastPathComponent) {
+            shouldSuppressInitialWindow = true
+            cancelInitialWindowPresentation()
+            ArchiveController.receive(id)
+            return
+        }
+
         if url.host == Self.loginLaunchHost {
             guard settingsModel.silentLaunchAtLogin else {
                 logger.info("Received login launch request with normal startup enabled")

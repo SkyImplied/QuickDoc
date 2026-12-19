@@ -118,16 +118,24 @@ struct QuickDocSettingsView: View {
 
     @ToolbarContentBuilder
     private var sidebarToggle: some ToolbarContent {
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             DefaultToolbarItem(kind: .sidebarToggle, placement: .navigation)
         } else {
-            ToolbarItem(placement: .navigation) {
-                Button(action: toggleSidebar) {
-                    Label(sidebarShown ? L("隐藏侧边栏") : L("显示侧边栏"), systemImage: "sidebar.leading")
-                }
-                .keyboardShortcut("s", modifiers: [.command, .control])
-                .help(sidebarShown ? L("隐藏侧边栏") : L("显示侧边栏"))
+            legacySidebarToggle
+        }
+        #else
+            legacySidebarToggle
+        #endif
+    }
+
+    private var legacySidebarToggle: some ToolbarContent {
+        ToolbarItem(placement: .navigation) {
+            Button(action: toggleSidebar) {
+                Label(sidebarShown ? L("隐藏侧边栏") : L("显示侧边栏"), systemImage: "sidebar.leading")
             }
+            .keyboardShortcut("s", modifiers: [.command, .control])
+            .help(sidebarShown ? L("隐藏侧边栏") : L("显示侧边栏"))
         }
     }
 

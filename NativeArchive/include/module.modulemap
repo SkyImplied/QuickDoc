@@ -1,0 +1,4 @@
+module QuickDocArchive {
+    header "archive.h"
+    export *
+}

@@ -1,0 +1,18 @@
+[package]
+name = "quickdoc_archive"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+anyhow = "1"
+zip = { version = "9.10", default-features = false, features = ["aes-crypto", "deflate-flate2-zlib-rs", "deflate64", "bzip2", "lzma", "xz"] }
+sevenz-rust2 = { version = "0.28", features = ["deflate"] }
+rars = "0.13.4"
+tar = "0.4"
+bzip2 = "0.6"
+flate2 = "1"
+lzma-rust2 = { version = "0.26", features = ["xz"] }
