@@ -3,10 +3,10 @@
   <h1>QuickDoc</h1>
   <p>从 Finder 右键菜单和工具栏直接新建常用文件。</p>
   <p>
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.8.6"><img src="https://img.shields.io/badge/version-v1.8.6-blue" alt="版本 v1.8.6"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.8.7"><img src="https://img.shields.io/badge/version-v1.8.7-blue" alt="版本 v1.8.7"></a>
     <img src="https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey?logo=apple" alt="平台 macOS 26+">
     <img src="https://img.shields.io/badge/built%20with-Swift-F05138?logo=swift&logoColor=white" alt="使用 Swift 构建">
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.8.6/QuickDoc-1.8.6.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="下载 DMG"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.8.7/QuickDoc-1.8.7.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="下载 DMG"></a>
     <a href="https://github.com/SkyImplied/QuickDoc/releases"><img src="https://img.shields.io/github/downloads/SkyImplied/QuickDoc/total?label=downloads" alt="下载量"></a>
   </p>
   <p>
@@ -47,6 +47,12 @@
 </p>
 
 QuickDoc 是一个围绕 macOS Finder Sync 扩展构建的效率工具。它会在 Finder 右键菜单中加入一个实用的“新建文件”子菜单；从 v1.3 开始，它还支持把 QuickDoc 添加到 Finder 工具栏，从工具栏直接调用新建文件能力。
+
+## v1.8.7 更新亮点
+
+1. 新增「右键菜单显示图标」开关（通用设置）：可控制 Finder 右键菜单中的 QuickDoc 项目是否显示图标，并同步反映到菜单预览与访达体验卡片。
+2. 新增「简化菜单名称」开关（新建文件类型 → 菜单顺序）：开启后「新建文件」子菜单只显示简短格式名（如 Word、PowerPoint、TXT、Markdown），支持四语及菜单预览。
+3. Finder Sync 扩展性能与轻量化优化：缓存单次菜单构建选区查询与剪贴板文件 URL、预计算配置/模板路径、跳过无用选区查询，并在诊断日志关闭时延迟求值。
 
 ## v1.8.6 更新亮点
 
