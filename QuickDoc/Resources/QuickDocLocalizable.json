@@ -234,7 +234,7 @@
     "顺序会保存并同步到 Finder。": "顺序会保存并同步到 Finder。",
     "还没有启用的文件类型。": "还没有启用的文件类型。",
     "%ld 个模板": "%ld 个模板",
-    "新建 TXT 文件": "新建 TXT 文件",
+    "新建 Text 文件": "新建 Text 文件",
     "新建 Markdown 文件": "新建 Markdown 文件",
     "新建 Word 文档": "新建 Word 文档",
     "新建 Excel 表格": "新建 Excel 表格",
@@ -246,7 +246,7 @@
     "新建 HTML 文件": "新建 HTML 文件",
     "新建 Shell 文件": "新建 Shell 文件",
     "新建 RTF 文件": "新建 RTF 文件",
-    "TXT": "TXT",
+    "Text": "Text",
     "Markdown": "Markdown",
     "Word": "Word",
     "Excel": "Excel",
@@ -394,7 +394,10 @@
     "请先在QuickDoc内添加应用程序": "请先在QuickDoc内添加应用程序",
     "未找到应用“%@”，请检查该应用是否已被移动或删除。": "未找到应用“%@”，请检查该应用是否已被移动或删除。",
     "使用“%@”打开失败：%@": "使用“%@”打开失败：%@",
-    "打开请求无效，请重试。": "打开请求无效，请重试。"
+    "打开请求无效，请重试。": "打开请求无效，请重试。",
+    "未命名文件": "未命名文件",
+    "新建文件使用“未命名文件”": "新建文件使用“未命名文件”",
+    "开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。": "开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。"
   },
   "en": {
     "通用": "General",
@@ -631,7 +634,7 @@
     "顺序会保存并同步到 Finder。": "The order is saved and used in Finder.",
     "还没有启用的文件类型。": "No file types are turned on.",
     "%ld 个模板": "%ld templates",
-    "新建 TXT 文件": "New TXT File",
+    "新建 Text 文件": "New Text File",
     "新建 Markdown 文件": "New Markdown File",
     "新建 Word 文档": "New Word Document",
     "新建 Excel 表格": "New Excel Workbook",
@@ -643,7 +646,7 @@
     "新建 HTML 文件": "New HTML File",
     "新建 Shell 文件": "New Shell File",
     "新建 RTF 文件": "New RTF File",
-    "TXT": "TXT",
+    "Text": "Text",
     "Markdown": "Markdown",
     "Word": "Word",
     "Excel": "Excel",
@@ -791,7 +794,10 @@
     "请先在QuickDoc内添加应用程序": "Please add an application in QuickDoc first.",
     "未找到应用“%@”，请检查该应用是否已被移动或删除。": "Couldn’t find “%@”. Check whether it was moved or removed.",
     "使用“%@”打开失败：%@": "Failed to open with “%@”: %@",
-    "打开请求无效，请重试。": "The open request is invalid. Please try again."
+    "打开请求无效，请重试。": "The open request is invalid. Please try again.",
+    "未命名文件": "Untitled File",
+    "新建文件使用“未命名文件”": "Use “Untitled File” as the New File Name",
+    "开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。": "New files are named “Untitled File”, matching how Finder names new folders."
   },
   "zh-Hant": {
     "通用": "一般",
@@ -1028,7 +1034,7 @@
     "顺序会保存并同步到 Finder。": "順序會儲存並同步到「訪達」。",
     "还没有启用的文件类型。": "尚未啟用任何檔案類型。",
     "%ld 个模板": "%ld 個範本",
-    "新建 TXT 文件": "新增 TXT 檔案",
+    "新建 Text 文件": "新增 Text 檔案",
     "新建 Markdown 文件": "新增 Markdown 檔案",
     "新建 Word 文档": "新增 Word 文件",
     "新建 Excel 表格": "新增 Excel 活頁簿",
@@ -1040,7 +1046,7 @@
     "新建 HTML 文件": "新增 HTML 檔案",
     "新建 Shell 文件": "新增 Shell 檔案",
     "新建 RTF 文件": "新增 RTF 檔案",
-    "TXT": "TXT",
+    "Text": "Text",
     "Markdown": "Markdown",
     "Word": "Word",
     "Excel": "Excel",
@@ -1188,7 +1194,10 @@
     "请先在QuickDoc内添加应用程序": "請先在 QuickDoc 內加入應用程式",
     "未找到应用“%@”，请检查该应用是否已被移动或删除。": "找不到應用程式「%@」，請確認它是否已被移動或刪除。",
     "使用“%@”打开失败：%@": "無法使用「%@」打開：%@",
-    "打开请求无效，请重试。": "打開要求無效，請再試一次。"
+    "打开请求无效，请重试。": "打開要求無效，請再試一次。",
+    "未命名文件": "未命名檔案",
+    "新建文件使用“未命名文件”": "新檔案使用「未命名檔案」",
+    "开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。": "開啟後，新檔案的名稱統一為「未命名檔案」，與「訪達」新增檔案夾的命名方式一致。"
   },
   "ja": {
     "通用": "一般",
@@ -1425,7 +1434,7 @@
     "顺序会保存并同步到 Finder。": "順序は保存され、Finder でも使われます。",
     "还没有启用的文件类型。": "オンになっているファイル形式がありません。",
     "%ld 个模板": "テンプレート %ld 件",
-    "新建 TXT 文件": "新規 TXT ファイル",
+    "新建 Text 文件": "新規 Text ファイル",
     "新建 Markdown 文件": "新規 Markdown ファイル",
     "新建 Word 文档": "新規 Word 文書",
     "新建 Excel 表格": "新規 Excel ブック",
@@ -1437,7 +1446,7 @@
     "新建 HTML 文件": "新規 HTML ファイル",
     "新建 Shell 文件": "新規 Shell ファイル",
     "新建 RTF 文件": "新規 RTF ファイル",
-    "TXT": "TXT",
+    "Text": "Text",
     "Markdown": "Markdown",
     "Word": "Word",
     "Excel": "Excel",
@@ -1585,6 +1594,9 @@
     "请先在QuickDoc内添加应用程序": "先に QuickDoc 内でアプリを追加してください。",
     "未找到应用“%@”，请检查该应用是否已被移动或删除。": "「%@」が見つかりません。移動または削除されていないか確認してください。",
     "使用“%@”打开失败：%@": "「%@」で開けませんでした：%@",
-    "打开请求无效，请重试。": "開くリクエストが無効です。もう一度お試しください。"
+    "打开请求无效，请重试。": "開くリクエストが無効です。もう一度お試しください。",
+    "未命名文件": "名称未設定ファイル",
+    "新建文件使用“未命名文件”": "新規ファイル名に「名称未設定ファイル」を使用",
+    "开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。": "新規ファイルの名前を「名称未設定ファイル」に統一します。Finder の新規フォルダの命名と同じです。"
   }
 }

@@ -212,6 +212,13 @@ final class QuickDocSettingsModel: ObservableObject {
         }
     }
 
+    @Published var untitledFileNameEnabled: Bool {
+        didSet {
+            UserDefaults.standard.set(untitledFileNameEnabled, forKey: Self.untitledFileNameEnabledKey)
+            writeSharedSettings()
+        }
+    }
+
     @Published private(set) var openWithApps: [OpenWithApplication] {
         didSet {
             UserDefaults.standard.set(openWithApps.map(\.plistRepresentation), forKey: Self.openWithAppsKey)
@@ -251,6 +258,7 @@ final class QuickDocSettingsModel: ObservableObject {
     private static let externalVolumeContextMenuEnabledKey = "externalVolumeContextMenuEnabled"
     private static let contextMenuIconsEnabledKey = "contextMenuIconsEnabled"
     private static let simplifiedMenuNamesKey = "simplifiedMenuNames"
+    private static let untitledFileNameEnabledKey = "untitledFileNameEnabled"
     private static let openWithAppsEnabledKey = "openWithAppsEnabled"
     private static let openWithAppsKey = "openWithApps"
     private static let settingsDidChangeNotification = "com.skyimplied.QuickDoc.settingsDidChange" as CFString
@@ -303,6 +311,7 @@ final class QuickDocSettingsModel: ObservableObject {
         externalVolumeContextMenuEnabled = false
         contextMenuIconsEnabled = true
         simplifiedMenuNames = false
+        untitledFileNameEnabled = false
         openWithAppsEnabled = previewOpenWithAppsEnabled
         openWithApps = previewOpenWithApps
         enabledFileTypes = Set(previewEnabledFileTypeIDs ?? defaultTypes)
@@ -329,6 +338,7 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.externalVolumeContextMenuEnabledKey: false,
             Self.contextMenuIconsEnabledKey: true,
             Self.simplifiedMenuNamesKey: false,
+            Self.untitledFileNameEnabledKey: false,
             Self.openWithAppsEnabledKey: false,
             Self.openWithAppsKey: [],
             Self.enabledFileTypesKey: defaultTypes,
@@ -358,6 +368,7 @@ final class QuickDocSettingsModel: ObservableObject {
         externalVolumeContextMenuEnabled = sharedSettings.externalVolumeContextMenuEnabled ?? UserDefaults.standard.object(forKey: Self.externalVolumeContextMenuEnabledKey) as? Bool ?? false
         contextMenuIconsEnabled = sharedSettings.contextMenuIconsEnabled ?? UserDefaults.standard.object(forKey: Self.contextMenuIconsEnabledKey) as? Bool ?? true
         simplifiedMenuNames = sharedSettings.simplifiedMenuNames ?? UserDefaults.standard.object(forKey: Self.simplifiedMenuNamesKey) as? Bool ?? false
+        untitledFileNameEnabled = sharedSettings.untitledFileNameEnabled ?? UserDefaults.standard.object(forKey: Self.untitledFileNameEnabledKey) as? Bool ?? false
         openWithAppsEnabled = sharedSettings.openWithAppsEnabled ?? UserDefaults.standard.object(forKey: Self.openWithAppsEnabledKey) as? Bool ?? false
         let storedOpenWithApps = sharedSettings.openWithApps
             ?? Self.decodeOpenWithApps(UserDefaults.standard.array(forKey: Self.openWithAppsKey))
@@ -1535,6 +1546,7 @@ final class QuickDocSettingsModel: ObservableObject {
             Self.externalVolumeContextMenuEnabledKey: externalVolumeContextMenuEnabled,
             Self.contextMenuIconsEnabledKey: contextMenuIconsEnabled,
             Self.simplifiedMenuNamesKey: simplifiedMenuNames,
+            Self.untitledFileNameEnabledKey: untitledFileNameEnabled,
             Self.openWithAppsEnabledKey: openWithAppsEnabled,
             Self.openWithAppsKey: openWithApps.map(\.plistRepresentation)
         ]
@@ -1567,12 +1579,13 @@ final class QuickDocSettingsModel: ObservableObject {
         externalVolumeContextMenuEnabled: Bool?,
         contextMenuIconsEnabled: Bool?,
         simplifiedMenuNames: Bool?,
+        untitledFileNameEnabled: Bool?,
         openWithAppsEnabled: Bool?,
         openWithApps: [OpenWithApplication]?
     ) {
         guard let data = try? Data(contentsOf: sharedSettingsURL),
               let payload = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] else {
-            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+            return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
         }
 
         return (
@@ -1592,6 +1605,7 @@ final class QuickDocSettingsModel: ObservableObject {
             payload[externalVolumeContextMenuEnabledKey] as? Bool,
             payload[contextMenuIconsEnabledKey] as? Bool,
             payload[simplifiedMenuNamesKey] as? Bool,
+            payload[untitledFileNameEnabledKey] as? Bool,
             payload[openWithAppsEnabledKey] as? Bool,
             payload[openWithAppsKey].map(decodeOpenWithApps)
         )
