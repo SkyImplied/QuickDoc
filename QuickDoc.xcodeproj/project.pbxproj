@@ -30,6 +30,7 @@
 		E1000000000000000000020E /* SettingsComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000000000000000000010E /* SettingsComponents.swift */; };
 		E1000000000000000000020F /* SoftwareUpdateModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000000000000000000010F /* SoftwareUpdateModels.swift */; };
 		E1000000000000000000021A /* SoftwareUpdateTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000000000000000000011A /* SoftwareUpdateTransfer.swift */; };
+		E1000000000000000000081A /* ArchiveService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000000000000000000071A /* ArchiveService.swift */; };
 		E1000000000000000000021B /* SoftwareUpdatePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1000000000000000000011B /* SoftwareUpdatePanel.swift */; };
 		E10000000000000000000210 /* QuickDocSettingsModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000110 /* QuickDocSettingsModel.swift */; };
 		E10000000000000000000211 /* ProcessSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000111 /* ProcessSupport.swift */; };
@@ -89,7 +90,9 @@
 		D10000000000000000000001 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = D10000000000000000000013 /* main.swift */; };
 		D10000000000000000000002 /* QuickDocLoginItem.app in Embed Login Items */ = {isa = PBXBuildFile; fileRef = D10000000000000000000011 /* QuickDocLoginItem.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		E10000000000000000000217 /* QuickDocLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000117 /* QuickDocLocalization.swift */; };
+		E10000000000000000000817 /* ArchiveRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000717 /* ArchiveRequest.swift */; };
 		A100000000000000000000F3 /* QuickDocLocalization.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000117 /* QuickDocLocalization.swift */; };
+		A10000000000000000000917 /* ArchiveRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000717 /* ArchiveRequest.swift */; };
 		E10000000000000000000218 /* QuickDocLocalizable.json in Resources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000118 /* QuickDocLocalizable.json */; };
 		A100000000000000000000F4 /* QuickDocLocalizable.json in Resources */ = {isa = PBXBuildFile; fileRef = E10000000000000000000118 /* QuickDocLocalizable.json */; };
 		F20000000000000000000011 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F20000000000000000000010 /* InfoPlist.strings */; };
@@ -167,6 +170,7 @@
 		E1000000000000000000010E /* SettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsComponents.swift; sourceTree = "<group>"; };
 		E1000000000000000000010F /* SoftwareUpdateModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoftwareUpdateModels.swift; sourceTree = "<group>"; };
 		E1000000000000000000011A /* SoftwareUpdateTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoftwareUpdateTransfer.swift; sourceTree = "<group>"; };
+		E1000000000000000000071A /* ArchiveService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveService.swift; sourceTree = "<group>"; };
 		E1000000000000000000011B /* SoftwareUpdatePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoftwareUpdatePanel.swift; sourceTree = "<group>"; };
 		E10000000000000000000110 /* QuickDocSettingsModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickDocSettingsModel.swift; sourceTree = "<group>"; };
 		E10000000000000000000111 /* ProcessSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProcessSupport.swift; sourceTree = "<group>"; };
@@ -209,6 +213,7 @@
 		D10000000000000000000015 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D10000000000000000000016 /* QuickDocLoginItem.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = QuickDocLoginItem.entitlements; sourceTree = "<group>"; };
 		E10000000000000000000117 /* QuickDocLocalization.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickDocLocalization.swift; sourceTree = "<group>"; };
+		E10000000000000000000717 /* ArchiveRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArchiveRequest.swift; sourceTree = "<group>"; };
 		E10000000000000000000118 /* QuickDocLocalizable.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Resources/QuickDocLocalizable.json; sourceTree = "<group>"; };
 		F20000000000000000000001 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F20000000000000000000002 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hans; path = zh-Hans.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -324,6 +329,7 @@
 			children = (
 				E1000000000000000000010F /* SoftwareUpdateModels.swift */,
 				E1000000000000000000011A /* SoftwareUpdateTransfer.swift */,
+				E1000000000000000000071A /* ArchiveService.swift */,
 			);
 			path = Services;
 			sourceTree = "<group>";
@@ -342,6 +348,7 @@
 			children = (
 				E10000000000000000000103 /* QuickDocIcon.swift */,
 				E10000000000000000000117 /* QuickDocLocalization.swift */,
+				E10000000000000000000717 /* ArchiveRequest.swift */,
 				E10000000000000000000111 /* ProcessSupport.swift */,
 				E10000000000000000000112 /* ViewModifiers.swift */,
 			);
@@ -418,11 +425,26 @@
 		};
 /* End PBXGroup section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		E10000000000000000000BAD /* Build NativeArchive */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			alwaysOutOfDate = 1;
+			files = ();
+			name = "Build NativeArchive";
+			outputPaths = ("$(SRCROOT)/build/native/libquickdoc_archive.a",);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "\"$SRCROOT/script/native_archive.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXNativeTarget section */
 		A10000000000000000000031 /* QuickDoc */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = A10000000000000000000082 /* Build configuration list for PBXNativeTarget "QuickDoc" */;
 			buildPhases = (
+				E10000000000000000000BAD /* Build NativeArchive */,
 				A10000000000000000000051 /* Sources */,
 				A10000000000000000000052 /* Frameworks */,
 				A10000000000000000000053 /* Resources */,
@@ -627,11 +649,13 @@
 					E1000000000000000000020E /* SettingsComponents.swift in Sources */,
 					E1000000000000000000020F /* SoftwareUpdateModels.swift in Sources */,
 					E1000000000000000000021A /* SoftwareUpdateTransfer.swift in Sources */,
+					E1000000000000000000081A /* ArchiveService.swift in Sources */,
 					E1000000000000000000021B /* SoftwareUpdatePanel.swift in Sources */,
 					E10000000000000000000210 /* QuickDocSettingsModel.swift in Sources */,
 					E10000000000000000000211 /* ProcessSupport.swift in Sources */,
 					E10000000000000000000212 /* ViewModifiers.swift in Sources */,
 					E10000000000000000000217 /* QuickDocLocalization.swift in Sources */,
+					E10000000000000000000817 /* ArchiveRequest.swift in Sources */,
 				);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -642,6 +666,7 @@
 				A10000000000000000000003 /* FinderSync.swift in Sources */,
 				A100000000000000000000F1 /* FinderMenuTargetPolicy.swift in Sources */,
 				A100000000000000000000F3 /* QuickDocLocalization.swift in Sources */,
+				A10000000000000000000917 /* ArchiveRequest.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -723,6 +748,8 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.8.6;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/NativeArchive/include",);
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/build/native/libquickdoc_archive.a",);
 				PRODUCT_BUNDLE_IDENTIFIER = com.skyimplied.QuickDoc;
 				PRODUCT_NAME = QuickDoc;
 				SWIFT_VERSION = 5.0;
@@ -748,6 +775,8 @@
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
 				MARKETING_VERSION = 1.8.6;
+				SWIFT_INCLUDE_PATHS = ("$(inherited)", "$(SRCROOT)/NativeArchive/include",);
+				OTHER_LDFLAGS = ("$(inherited)", "$(SRCROOT)/build/native/libquickdoc_archive.a",);
 				PRODUCT_BUNDLE_IDENTIFIER = com.skyimplied.QuickDoc;
 				PRODUCT_NAME = QuickDoc;
 				SWIFT_VERSION = 5.0;

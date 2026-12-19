@@ -485,6 +485,7 @@ final class FinderSync: FIFinderSync {
         actionSelectionsByTag.removeAll()
         cachedSelectedItemURLs = nil
         openWithActionsByTag.removeAll()
+        archiveRequests.removeAll()
         let origin = FinderMenuOrigin(menuKind)
         let rememberedDirectory = resolveMenuTargetDirectory(for: origin)
         menuActionContext = StoredMenuActionContext(
@@ -497,6 +498,44 @@ final class FinderSync: FIFinderSync {
 
         diagnosticLog("Finder menu contains \(actionItems.count) top-level item(s)")
         return menu
+    }
+
+    private var archiveRequests = [Int: ArchiveRequest]()
+
+    private func archiveMenu(_ urls: [URL], showsIcons: Bool) -> NSMenuItem {
+        let parent = NSMenuItem(title: "压缩与解压", action: nil, keyEquivalent: "")
+        parent.image = showsIcons ? NSImage(systemSymbolName: "archivebox", accessibilityDescription: nil) : nil
+        let menu = NSMenu(title: parent.title)
+        let paths = urls.map(\.path)
+        let canExtract = urls.allSatisfy(ArchiveRequest.supports)
+        for action in ArchiveRequest.Action.allCases {
+            if action.extracting && !canExtract { continue }
+            if urls.count == 1 && action.separate { continue }
+            if action == .here { menu.addItem(.separator()) }
+            let item = menu.addItem(withTitle: action.title, action: #selector(sendArchive(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = nextActionSelectionTag
+            nextActionSelectionTag += 1
+            archiveRequests[item.tag] = ArchiveRequest(action: action, paths: paths)
+        }
+        parent.submenu = menu
+        return parent
+    }
+
+    @objc private func sendArchive(_ sender: NSMenuItem) {
+        guard let request = archiveRequests[sender.tag] else { return }
+        let id = UUID().uuidString
+        let directory = Self.sharedSettingsURL.deletingLastPathComponent().appendingPathComponent("ArchiveRequests")
+        let file = directory.appendingPathComponent(id)
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+            try PropertyListEncoder().encode(request).write(to: file, options: .atomic)
+            guard let url = URL(string: "quickdoc://archive/\(id)"), NSWorkspace.shared.open(url) else {
+                try? FileManager.default.removeItem(at: file)
+                throw CocoaError(.fileNoSuchFile)
+            }
+        } catch { showError(message: "无法启动压缩与解压：\(error.localizedDescription)") }
     }
 
     private func buildActionItems(menuKind: FIMenuKind) -> [NSMenuItem] {
@@ -576,6 +615,10 @@ final class FinderSync: FIFinderSync {
 
         parent.submenu = submenu
         items.append(parent)
+        if menuKind == .contextualMenuForItems {
+            let selection = finderSyncSelectedItemURLs()
+            if !selection.isEmpty { items.append(archiveMenu(selection, showsIcons: showsIcons)) }
+        }
 
         if settingValue(sharedSettings.terminalDirectEnabled, key: Self.terminalDirectEnabledKey, fallback: true) {
             let terminalItem = NSMenuItem(title: L("在终端中打开"), action: #selector(openInTerminal(_:)), keyEquivalent: "")
