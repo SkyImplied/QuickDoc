@@ -1305,26 +1305,38 @@ final class QuickDocSettingsModel: ObservableObject {
 
     private func restartFinderWorkflow() async -> AlertContent {
         let finderBundleIdentifier = "com.apple.finder"
-        let wasRunningBeforeRestart = isApplicationRunning(bundleIdentifier: finderBundleIdentifier)
-
-        let terminateResult = await runProcess(
-            executablePath: "/usr/bin/killall",
-            arguments: ["Finder"]
-        )
-
-        guard terminateResult.exitCode == 0 else {
+        let runningFinders = NSRunningApplication.runningApplications(withBundleIdentifier: finderBundleIdentifier)
+        guard !runningFinders.isEmpty else {
             return AlertContent(
                 title: L("重启 Finder 失败"),
-                message: terminateResult.errorDescription ?? LF("Finder 进程结束命令返回了退出码 %ld。", terminateResult.exitCode),
+                message: L("未找到正在运行的 Finder 进程。"),
                 style: .warning
             )
         }
 
-        if wasRunningBeforeRestart {
-            try? await Task.sleep(for: .milliseconds(250))
+        for finder in runningFinders {
+            _ = finder.terminate()
         }
 
-        let relaunchSucceeded = await waitForFinderToLaunch(bundleIdentifier: finderBundleIdentifier)
+        var didTerminate = await waitForTermination(of: runningFinders, timeout: 2)
+        if !didTerminate {
+            for finder in runningFinders where !finder.isTerminated {
+                _ = finder.forceTerminate()
+            }
+            didTerminate = await waitForTermination(of: runningFinders, timeout: 2)
+        }
+        guard didTerminate else {
+            return AlertContent(
+                title: L("重启 Finder 失败"),
+                message: L("Finder 进程未能在限定时间内结束。"),
+                style: .warning
+            )
+        }
+
+        let relaunchSucceeded = await waitForFinderToLaunch(
+            bundleIdentifier: finderBundleIdentifier,
+            excluding: Set(runningFinders.map(\.processIdentifier))
+        )
         guard relaunchSucceeded else {
             return AlertContent(
                 title: L("重启 Finder 失败"),
@@ -1340,10 +1352,31 @@ final class QuickDocSettingsModel: ObservableObject {
         )
     }
 
-    private func waitForFinderToLaunch(bundleIdentifier: String) async -> Bool {
+    private func waitForTermination(
+        of applications: [NSRunningApplication],
+        timeout: TimeInterval
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        while true {
+            if applications.allSatisfy(\.isTerminated) {
+                return true
+            }
+            guard Date() < deadline else { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    private func waitForFinderToLaunch(
+        bundleIdentifier: String,
+        excluding processIdentifiers: Set<pid_t> = []
+    ) async -> Bool {
         for _ in 0..<40 {
-            let isRunning = isApplicationRunning(bundleIdentifier: bundleIdentifier)
-            if isRunning {
+            let runningApplications = NSRunningApplication.runningApplications(
+                withBundleIdentifier: bundleIdentifier
+            )
+            if runningApplications.contains(where: {
+                !processIdentifiers.contains($0.processIdentifier)
+            }) {
                 return true
             }
 
@@ -1351,42 +1384,6 @@ final class QuickDocSettingsModel: ObservableObject {
         }
 
         return false
-    }
-
-    private func isApplicationRunning(bundleIdentifier: String) -> Bool {
-        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
-    }
-
-    private func runProcess(executablePath: String, arguments: [String]) async -> ProcessResult {
-        return await withCheckedContinuation { continuation in
-            let process = Process()
-            let outputPipe = Pipe()
-            let errorPipe = Pipe()
-
-            process.executableURL = URL(fileURLWithPath: executablePath)
-            process.arguments = arguments
-            process.standardOutput = outputPipe
-            process.standardError = errorPipe
-            process.terminationHandler = { process in
-                let output = readPipe(outputPipe)
-                let error = readPipe(errorPipe)
-                continuation.resume(returning: ProcessResult(
-                    exitCode: process.terminationStatus,
-                    output: output,
-                    error: error
-                ))
-            }
-
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(returning: ProcessResult(
-                    exitCode: -1,
-                    output: "",
-                    error: error.localizedDescription
-                ))
-            }
-        }
     }
 
     private static func normalizedVersion(_ value: String) -> String? {

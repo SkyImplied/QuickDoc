@@ -385,7 +385,10 @@ ROWS = [
     ("未找到应用“%@”，请检查该应用是否已被移动或删除。", "Couldn’t find “%@”. Check whether it was moved or removed.", "找不到應用程式「%@」，請確認它是否已被移動或刪除。", "「%@」が見つかりません。移動または削除されていないか確認してください。"),
     ("使用“%@”打开失败：%@", "Failed to open with “%@”: %@", "無法使用「%@」打開：%@", "「%@」で開けませんでした：%@"),
     ("打开请求无效，请重试。", "The open request is invalid. Please try again.", "打開要求無效，請再試一次。", "開くリクエストが無効です。もう一度お試しください。"),
+    ("未找到正在运行的 Finder 进程。", "No running Finder process was found.", "找不到正在執行的 Finder 程序。", "実行中の Finder プロセスが見つかりません。"),
+    ("Finder 进程未能在限定时间内结束。", "Finder did not terminate in time.", "Finder 程序未能在限定時間內結束。", "Finder プロセスが制限時間内に終了しませんでした。"),
 ]
+
 
 
 def main() -> None:
