@@ -1,6 +1,7 @@
 import Cocoa
 import CryptoKit
 import Foundation
+import Security
 
 enum SoftwareUpdateByteFormat {
     static func pair(received: Int64, expected: Int64) -> String {
@@ -230,10 +231,7 @@ enum SoftwareUpdatePackageChecker {
             version: expectedVersion
         )
 
-        let result = await run("/usr/bin/codesign", ["--verify", "--deep", "--strict", appURL.path])
-        guard result.exitCode == 0 else {
-            throw SoftwareUpdateError.invalidCodeSignature(result.error.isEmpty ? "codesign \(result.exitCode)" : result.error)
-        }
+        try verifyCodeSignature(at: appURL)
     }
 
     private static func requireIdentity(_ plistURL: URL, identifier: String, version: String) throws {
@@ -248,22 +246,34 @@ enum SoftwareUpdatePackageChecker {
         }
     }
 
-    private static func run(_ executable: String, _ arguments: [String]) async -> (exitCode: Int32, error: String) {
-        await withCheckedContinuation { continuation in
-            let process = Process()
-            let errorPipe = Pipe()
-            process.executableURL = URL(fileURLWithPath: executable)
-            process.arguments = arguments
-            process.standardError = errorPipe
-            process.terminationHandler = { process in
-                let error = String(data: errorPipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-                continuation.resume(returning: (process.terminationStatus, error))
-            }
-            do {
-                try process.run()
-            } catch {
-                continuation.resume(returning: (-1, error.localizedDescription))
-            }
+    /// Validates the same things as `codesign --verify --deep --strict`:
+    /// the bundle seal, all nested code and every architecture in each binary.
+    static func verifyCodeSignature(at appURL: URL) throws {
+        var staticCode: SecStaticCode?
+        let createStatus = SecStaticCodeCreateWithPath(appURL as CFURL, SecCSFlags(), &staticCode)
+        guard createStatus == errSecSuccess, let staticCode else {
+            throw SoftwareUpdateError.invalidCodeSignature(
+                "SecStaticCodeCreateWithPath \(createStatus)"
+            )
+        }
+
+        let flags = SecCSFlags(rawValue:
+            kSecCSCheckNestedCode
+                | kSecCSStrictValidate
+                | kSecCSCheckAllArchitectures
+        )
+        var validationError: Unmanaged<CFError>?
+        let validityStatus = SecStaticCodeCheckValidityWithErrors(
+            staticCode,
+            flags,
+            nil,
+            &validationError
+        )
+        guard validityStatus == errSecSuccess else {
+            let detail = validationError?.takeRetainedValue() as Error?
+            throw SoftwareUpdateError.invalidCodeSignature(
+                detail?.localizedDescription ?? "SecStaticCodeCheckValidity \(validityStatus)"
+            )
         }
     }
 }
