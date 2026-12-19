@@ -39,6 +39,26 @@ struct MenuPreviewCard: View {
 
                     Divider()
 
+                    HStack(alignment: .center, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(L("新建文件使用“未命名文件”"))
+                                .font(.body)
+                            Text(L("开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。"))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        Spacer(minLength: 12)
+                        Toggle("", isOn: $model.untitledFileNameEnabled)
+                            .labelsHidden()
+                            .toggleStyle(.switch)
+                            .controlSize(.small)
+                            .accessibilityLabel(L("新建文件使用“未命名文件”"))
+                    }
+                    .padding(.vertical, 4)
+
+                    Divider()
+
                     Text(isEditingOrder ? L("用右侧箭头调整，松开后立即生效。") : L("当前「新建文件」菜单。带模板的项目会展开子菜单。"))
                         .font(.caption)
                         .foregroundStyle(.secondary)

@@ -200,7 +200,7 @@ struct FileTypesCard: View {
 
     private func displayName(for type: FileType) -> String {
         switch type.id {
-        case "txt": return "TXT"
+        case "txt": return "Text"
         case "md": return "Markdown"
         case "docx": return "Word"
         case "xlsx": return "Excel"

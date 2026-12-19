@@ -1,7 +1,7 @@
 import Foundation
 
 let quickDocFileTypes: [FileType] = [
-    FileType(id: "txt", title: "TXT", menuTitle: "新建 TXT 文件", shortMenuTitle: "TXT", pathExtension: "txt", enabledByDefault: true),
+    FileType(id: "txt", title: "Text", menuTitle: "新建 Text 文件", shortMenuTitle: "Text", pathExtension: "txt", enabledByDefault: true),
     FileType(id: "md", title: "Markdown (.md)", menuTitle: "新建 Markdown 文件", shortMenuTitle: "Markdown", pathExtension: "md", enabledByDefault: true),
     FileType(id: "docx", title: "Word (.docx)", menuTitle: "新建 Word 文档", shortMenuTitle: "Word", pathExtension: "docx", enabledByDefault: true),
     FileType(id: "xlsx", title: "Excel (.xlsx)", menuTitle: "新建 Excel 表格", shortMenuTitle: "Excel", pathExtension: "xlsx", enabledByDefault: true),

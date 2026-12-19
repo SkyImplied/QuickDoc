@@ -240,7 +240,7 @@ ROWS = [
     ("顺序会保存并同步到 Finder。", "The order is saved and used in Finder.", "順序會儲存並同步到「訪達」。", "順序は保存され、Finder でも使われます。"),
     ("还没有启用的文件类型。", "No file types are turned on.", "尚未啟用任何檔案類型。", "オンになっているファイル形式がありません。"),
     ("%ld 个模板", "%ld templates", "%ld 個範本", "テンプレート %ld 件"),
-    ("新建 TXT 文件", "New TXT File", "新增 TXT 檔案", "新規 TXT ファイル"),
+    ("新建 Text 文件", "New Text File", "新增 Text 檔案", "新規 Text ファイル"),
     ("新建 Markdown 文件", "New Markdown File", "新增 Markdown 檔案", "新規 Markdown ファイル"),
     ("新建 Word 文档", "New Word Document", "新增 Word 文件", "新規 Word 文書"),
     ("新建 Excel 表格", "New Excel Workbook", "新增 Excel 活頁簿", "新規 Excel ブック"),
@@ -252,7 +252,7 @@ ROWS = [
     ("新建 HTML 文件", "New HTML File", "新增 HTML 檔案", "新規 HTML ファイル"),
     ("新建 Shell 文件", "New Shell File", "新增 Shell 檔案", "新規 Shell ファイル"),
     ("新建 RTF 文件", "New RTF File", "新增 RTF 檔案", "新規 RTF ファイル"),
-    ("TXT", "TXT", "TXT", "TXT"),
+    ("Text", "Text", "Text", "Text"),
     ("Markdown", "Markdown", "Markdown", "Markdown"),
     ("Word", "Word", "Word", "Word"),
     ("Excel", "Excel", "Excel", "Excel"),
@@ -401,6 +401,10 @@ ROWS = [
     ("未找到应用“%@”，请检查该应用是否已被移动或删除。", "Couldn’t find “%@”. Check whether it was moved or removed.", "找不到應用程式「%@」，請確認它是否已被移動或刪除。", "「%@」が見つかりません。移動または削除されていないか確認してください。"),
     ("使用“%@”打开失败：%@", "Failed to open with “%@”: %@", "無法使用「%@」打開：%@", "「%@」で開けませんでした：%@"),
     ("打开请求无效，请重试。", "The open request is invalid. Please try again.", "打開要求無效，請再試一次。", "開くリクエストが無効です。もう一度お試しください。"),
+    ("未命名文件", "Untitled File", "未命名檔案", "名称未設定ファイル"),
+    ("新建文件使用“未命名文件”", "Use “Untitled File” as the New File Name", "新檔案使用「未命名檔案」", "新規ファイル名に「名称未設定ファイル」を使用"),
+    ("开启后，新建文件的名称统一为“未命名文件”，与访达新建文件夹的命名方式一致。", "New files are named “Untitled File”, matching how Finder names new folders.", "開啟後，新檔案的名稱統一為「未命名檔案」，與「訪達」新增檔案夾的命名方式一致。", "新規ファイルの名前を「名称未設定ファイル」に統一します。Finder の新規フォルダの命名と同じです。"),
+
 ]
 
 

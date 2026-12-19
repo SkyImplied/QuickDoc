@@ -110,6 +110,7 @@ private typealias SharedSettings = (
     externalVolumeContextMenuEnabled: Bool?,
     contextMenuIconsEnabled: Bool?,
     simplifiedMenuNames: Bool?,
+    untitledFileNameEnabled: Bool?,
     openWithAppsEnabled: Bool?,
     openWithApps: [OpenWithApplicationDefinition]?
 )
@@ -225,6 +226,7 @@ final class FinderSync: FIFinderSync {
     private static let externalVolumeContextMenuEnabledKey = FinderMenuTargetPolicy.externalVolumeContextMenuEnabledKey
     private static let contextMenuIconsEnabledKey = "contextMenuIconsEnabled"
     private static let simplifiedMenuNamesKey = "simplifiedMenuNames"
+    private static let untitledFileNameEnabledKey = "untitledFileNameEnabled"
     private static let openWithAppsEnabledKey = FinderMenuTargetPolicy.openWithAppsEnabledKey
     private static let openWithAppsKey = FinderMenuTargetPolicy.openWithAppsKey
     private static let settingsDidChangeNotification = CFNotificationName(quickDocSettingsDidChangeNotification)
@@ -260,7 +262,7 @@ final class FinderSync: FIFinderSync {
         "rtf": "rtf"
     ]
     private static let builtInShortTitleKeys: [String: String] = [
-        "txt": "TXT",
+        "txt": "Text",
         "md": "Markdown",
         "docx": "Word",
         "xlsx": "Excel",
@@ -410,7 +412,7 @@ final class FinderSync: FIFinderSync {
     }
 
     private let builtInDefinitions: [FileDefinition] = [
-        FileDefinition(id: "txt", title: "新建 TXT 文件", baseName: "新建 TXT 文件", pathExtension: "txt"),
+        FileDefinition(id: "txt", title: "新建 Text 文件", baseName: "新建 Text 文件", pathExtension: "txt"),
         FileDefinition(id: "md", title: "新建 Markdown 文件", baseName: "新建 Markdown 文件", pathExtension: "md"),
         FileDefinition(id: "docx", title: "新建 Word 文档", baseName: "新建 Word 文档", pathExtension: "docx", bundledTemplateExtension: "docx"),
         FileDefinition(id: "xlsx", title: "新建 Excel 表格", baseName: "新建 Excel 表格", pathExtension: "xlsx", bundledTemplateExtension: "xlsx"),
@@ -885,12 +887,13 @@ final class FinderSync: FIFinderSync {
                 payload[Self.externalVolumeContextMenuEnabledKey] as? Bool,
                 payload[Self.contextMenuIconsEnabledKey] as? Bool,
                 payload[Self.simplifiedMenuNamesKey] as? Bool,
+                payload[Self.untitledFileNameEnabledKey] as? Bool,
                 payload[Self.openWithAppsEnabledKey] as? Bool,
                 Self.decodeOpenWithApps(payload[Self.openWithAppsKey])
             )
         }
 
-        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
+        return (nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil)
     }
 
     private func settingValue(_ sharedValue: Bool?, key: String, fallback: Bool) -> Bool {
@@ -1708,7 +1711,13 @@ final class FinderSync: FIFinderSync {
 
     private func uniqueFileURL(in directory: URL, definition: FileDefinition) throws -> URL {
         let fileManager = FileManager.default
-        let baseName = sanitizedBaseName(localizedBaseName(definition))
+        let sharedSettings = readSharedSettings()
+        let untitledFileNameEnabled = settingValue(
+            sharedSettings.untitledFileNameEnabled,
+            key: Self.untitledFileNameEnabledKey,
+            fallback: false
+        )
+        let baseName = sanitizedBaseName(untitledFileNameEnabled ? L("未命名文件") : localizedBaseName(definition))
         var candidate = directory.appendingPathComponent(baseName)
         if let pathExtension = definition.pathExtension {
             candidate.appendPathExtension(pathExtension)
