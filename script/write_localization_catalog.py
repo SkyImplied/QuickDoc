@@ -297,7 +297,7 @@ ROWS = [
     ("从 Finder 右键菜单、工具栏和菜单栏快速创建文件，并管理常用 Finder 操作。", "Create files from the Finder context menu, toolbar, and menu bar, and manage the Finder actions you use most.", "從「訪達」右鍵選單、工具列和選單列快速建立檔案，並管理常用的訪達操作。", "Finder のコンテキストメニュー、ツールバー、メニューバーからファイルを作成し、よく使う Finder 操作を管理します。"),
     ("围绕 Finder Sync 扩展构建的 macOS 效率工具，让新建文件、打开终端、复制路径和扩展管理都更顺手。", "A macOS utility built around a Finder Sync extension, for creating files, opening a terminal, copying paths, and managing the extension.", "以 Finder Sync 擴充功能為核心的 macOS 效率工具，讓新增檔案、打開終端機、複製路徑和管理擴充功能都更順手。", "Finder Sync 拡張機能を中心にした macOS 用ユーティリティです。ファイルの作成、ターミナルを開く、パスのコピー、拡張機能の管理をまとめて扱えます。"),
     ("声明", "Notice", "聲明", "表記"),
-    ("本软件为免费开源项目，仅供交流学习与个人使用。请遵守相关法律法规与开源协议，勿用于任何商业或非法用途。", "This free, open-source project is for learning, discussion, and personal use. Follow the applicable laws and the open-source license. Do not use it for commercial or unlawful purposes.", "本軟體是免費的開源專案，僅供交流、學習與個人使用。請遵守相關法律法規與開源授權，不要用於任何商業或非法用途。", "このソフトウェアは無料のオープンソースプロジェクトで、交流、学習、個人利用のためのものです。関連する法令とオープンソースライセンスに従い、商用または違法な目的には使わないでください。"),
+    ("本软件为免费开源项目，基于 MIT 许可证发布。请遵守相关法律法规及 MIT 许可证条款，勿用于任何非法用途。", "This free, open-source project is released under the MIT License. Follow the applicable laws and the terms of the MIT License, and do not use it for unlawful purposes.", "本軟體是免費的開源專案，基於 MIT 授權條款發布。請遵守相關法律法規與 MIT 授權條款，不要用於任何非法用途。", "このソフトウェアは MIT ライセンスのもとで公開されている無料のオープンソースプロジェクトです。関連する法令と MIT ライセンスの条項に従い、違法な目的には使用しないでください。"),
     ("联系与主页", "Contact", "聯絡與首頁", "連絡先"),
     ("邮箱", "Email", "電子郵件", "メール"),
     ("交流QQ群", "QQ Group", "QQ 交流群", "QQ グループ"),

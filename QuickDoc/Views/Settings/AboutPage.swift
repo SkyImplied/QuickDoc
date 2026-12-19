@@ -36,7 +36,7 @@ struct AboutPage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Label(L("声明"), systemImage: "info.circle")
                         .font(.headline)
-                    Text(L("本软件为免费开源项目，仅供交流学习与个人使用。请遵守相关法律法规与开源协议，勿用于任何商业或非法用途。"))
+                    Text(L("本软件为免费开源项目，基于 MIT 许可证发布。请遵守相关法律法规及 MIT 许可证条款，勿用于任何非法用途。"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
