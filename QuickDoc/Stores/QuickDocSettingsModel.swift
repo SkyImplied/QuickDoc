@@ -448,6 +448,22 @@ final class QuickDocSettingsModel: ObservableObject {
         !selectedTerminalAppPath.isEmpty
     }
 
+    var orderedBuiltInFileTypes: [FileType] {
+        let builtInByID = Dictionary(uniqueKeysWithValues: quickDocFileTypes.map { ($0.id, $0) })
+        var seen = Set<String>()
+        var ordered: [FileType] = []
+
+        for id in menuOrder {
+            if let type = builtInByID[id], seen.insert(id).inserted {
+                ordered.append(type)
+            }
+        }
+        for type in quickDocFileTypes where seen.insert(type.id).inserted {
+            ordered.append(type)
+        }
+        return ordered
+    }
+
     var menuPreviewItems: [MenuPreviewItem] {
         menuOrder.compactMap { id in
             guard enabledFileTypes.contains(id) || id.hasPrefix(Self.customMenuIDPrefix) else {
@@ -875,6 +891,7 @@ final class QuickDocSettingsModel: ObservableObject {
         guard newMode != displayMode else { return }
 
         if newMode == .hiddenBoth {
+            NSApp.activate(ignoringOtherApps: true)
             let alert = NSAlert()
             alert.messageText = L("确认隐藏菜单栏与 Dock")
             alert.informativeText = L("切换后 QuickDoc 将不在菜单栏和 Dock 中显示，只会在后台运行。你仍可通过再次启动应用重新打开设置界面。")
@@ -1812,6 +1829,7 @@ final class QuickDocSettingsModel: ObservableObject {
     }
 
     private func showAlert(_ content: AlertContent) {
+        NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = content.title
         alert.informativeText = content.message

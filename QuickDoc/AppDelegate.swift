@@ -8,21 +8,50 @@ import UniformTypeIdentifiers
 
 @MainActor
 private final class PersistentMenuToggleView: NSView {
-    private let button: NSButton
+    private let title: String
+    private let symbolName: String?
+    private var isOn: Bool
+    private var isEnabled: Bool
+    private var isHovered = false
     private let onToggle: (Bool) -> Void
 
-    init(title: String, isOn: Bool, onToggle: @escaping (Bool) -> Void) {
-        button = NSButton(checkboxWithTitle: title, target: nil, action: nil)
-        self.onToggle = onToggle
-        super.init(frame: NSRect(x: 0, y: 0, width: 220, height: 24))
+    private static let rowHeight: CGFloat = 22
+    private static let horizontalHighlightInset: CGFloat = 5
+    private static let highlightCornerRadius: CGFloat = 4.5
+    private static let checkmarkX: CGFloat = 12
+    private static let checkmarkWidth: CGFloat = 12
+    private static let iconGap: CGFloat = 6
+    private static let iconWidth: CGFloat = 15
+    private static let textGapAfterIcon: CGFloat = 6
+    private static let textGapWithoutIcon: CGFloat = 7
+    private static let trailingPadding: CGFloat = 18
+    private static let minimumWidth: CGFloat = 190
 
-        button.frame = bounds.insetBy(dx: 8, dy: 0)
-        button.autoresizingMask = [.width, .height]
-        button.font = NSFont.menuFont(ofSize: 0)
-        button.state = isOn ? .on : .off
-        button.target = self
-        button.action = #selector(handleToggle(_:))
-        addSubview(button)
+    static func requiredWidth(for title: String, hasIcon: Bool) -> CGFloat {
+        let font = NSFont.menuFont(ofSize: 0)
+        let textWidth = ceil((title as NSString).size(withAttributes: [.font: font]).width)
+        let leadingOffset: CGFloat = hasIcon
+            ? checkmarkX + checkmarkWidth + iconGap + iconWidth + textGapAfterIcon
+            : checkmarkX + checkmarkWidth + textGapWithoutIcon
+        return max(minimumWidth, leadingOffset + textWidth + trailingPadding)
+    }
+
+    init(
+        title: String,
+        symbolName: String? = nil,
+        isOn: Bool,
+        isEnabled: Bool = true,
+        width: CGFloat,
+        onToggle: @escaping (Bool) -> Void
+    ) {
+        self.title = title
+        self.symbolName = symbolName
+        self.isOn = isOn
+        self.isEnabled = isEnabled
+        self.onToggle = onToggle
+        super.init(frame: NSRect(x: 0, y: 0, width: width, height: Self.rowHeight))
+        autoresizingMask = [.width]
+        updateAccessibility()
     }
 
     @available(*, unavailable)
@@ -30,17 +59,202 @@ private final class PersistentMenuToggleView: NSView {
         fatalError("init(coder:) has not been implemented")
     }
 
-    @objc
-    private func handleToggle(_ sender: NSButton) {
-        onToggle(sender.state == .on)
+    func setEnabled(_ enabled: Bool) {
+        guard isEnabled != enabled else { return }
+        isEnabled = enabled
+        if !enabled {
+            isHovered = false
+        }
+        updateAccessibility()
+        needsDisplay = true
+    }
+
+    override var acceptsFirstResponder: Bool {
+        false
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        for area in trackingAreas {
+            removeTrackingArea(area)
+        }
+        addTrackingArea(NSTrackingArea(
+            rect: .zero,
+            options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        ))
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil, isHovered {
+            isHovered = false
+            needsDisplay = true
+        }
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        guard isEnabled else { return }
+        isHovered = true
+        needsDisplay = true
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        guard isHovered else { return }
+        isHovered = false
+        needsDisplay = true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard isEnabled else { return }
+        guard let window else {
+            toggleValue()
+            return
+        }
+
+        var inside = bounds.contains(convert(event.locationInWindow, from: nil))
+        if isHovered != inside {
+            isHovered = inside
+            needsDisplay = true
+        }
+
+        window.trackEvents(
+            matching: [.leftMouseDragged, .leftMouseUp],
+            timeout: NSEvent.foreverDuration,
+            mode: .eventTracking
+        ) { [weak self] trackedEvent, stop in
+            guard let self, let trackedEvent else {
+                stop.pointee = true
+                return
+            }
+
+            let location = self.convert(trackedEvent.locationInWindow, from: nil)
+            inside = self.bounds.contains(location)
+            if self.isHovered != inside {
+                self.isHovered = inside
+                self.needsDisplay = true
+            }
+
+            if trackedEvent.type == .leftMouseUp {
+                stop.pointee = true
+                if inside {
+                    self.toggleValue()
+                }
+            }
+        }
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard isEnabled else { return }
+        let location = convert(event.locationInWindow, from: nil)
+        if bounds.contains(location) {
+            toggleValue()
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let highlighted = isEnabled && (isHovered || (enclosingMenuItem?.isHighlighted ?? false))
+        if highlighted {
+            let highlightRect = bounds.insetBy(dx: Self.horizontalHighlightInset, dy: 0)
+            let path = NSBezierPath(
+                roundedRect: highlightRect,
+                xRadius: Self.highlightCornerRadius,
+                yRadius: Self.highlightCornerRadius
+            )
+            NSColor.selectedContentBackgroundColor.setFill()
+            path.fill()
+        }
+
+        let foregroundColor: NSColor
+        if !isEnabled {
+            foregroundColor = .tertiaryLabelColor
+        } else if highlighted {
+            foregroundColor = .selectedMenuItemTextColor
+        } else {
+            foregroundColor = .labelColor
+        }
+
+        if isOn {
+            let checkConfig = NSImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [foregroundColor]))
+            if let checkImage = NSImage(systemSymbolName: "checkmark", accessibilityDescription: nil)?
+                .withSymbolConfiguration(checkConfig) {
+                let imageSize = checkImage.size
+                let checkRect = NSRect(
+                    x: Self.checkmarkX + (Self.checkmarkWidth - imageSize.width) / 2,
+                    y: (bounds.height - imageSize.height) / 2,
+                    width: imageSize.width,
+                    height: imageSize.height
+                )
+                checkImage.draw(in: checkRect)
+            }
+        }
+
+        var textX = Self.checkmarkX + Self.checkmarkWidth + Self.textGapWithoutIcon
+        if let symbolName {
+            let iconConfig = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [foregroundColor]))
+            if let iconImage = NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)?
+                .withSymbolConfiguration(iconConfig) {
+                let imageSize = iconImage.size
+                let iconOriginX = Self.checkmarkX + Self.checkmarkWidth + Self.iconGap
+                let iconRect = NSRect(
+                    x: iconOriginX + (Self.iconWidth - imageSize.width) / 2,
+                    y: (bounds.height - imageSize.height) / 2,
+                    width: imageSize.width,
+                    height: imageSize.height
+                )
+                iconImage.draw(in: iconRect)
+            }
+            textX = Self.checkmarkX + Self.checkmarkWidth + Self.iconGap + Self.iconWidth + Self.textGapAfterIcon
+        }
+
+        let font = NSFont.menuFont(ofSize: 0)
+        let paragraphStyle = NSMutableParagraphStyle()
+        paragraphStyle.lineBreakMode = .byTruncatingTail
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: font,
+            .foregroundColor: foregroundColor,
+            .paragraphStyle: paragraphStyle
+        ]
+        let textSize = (title as NSString).size(withAttributes: attributes)
+        let textRect = NSRect(
+            x: textX,
+            y: floor((bounds.height - textSize.height) / 2) + 0.5,
+            width: max(0, bounds.width - textX - Self.trailingPadding),
+            height: ceil(textSize.height)
+        )
+        (title as NSString).draw(in: textRect, withAttributes: attributes)
+    }
+
+    private func toggleValue() {
+        isOn.toggle()
+        updateAccessibility()
+        needsDisplay = true
+        onToggle(isOn)
+    }
+
+    private func updateAccessibility() {
+        setAccessibilityElement(true)
+        setAccessibilityRole(.checkBox)
+        setAccessibilityLabel(title)
+        setAccessibilityEnabled(isEnabled)
+        setAccessibilityValue(isOn ? 1 : 0)
     }
 }
+
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
     private let logger = Logger(subsystem: "com.skyimplied.QuickDoc", category: "AppDelegate")
     private let settingsModel = QuickDocSettingsModel()
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
+    private var statusMenu: NSMenu?
     private static let terminalPathQueryKey = "path"
     private static let loginLaunchHost = "launch-at-login"
     private static let permanentDeleteHost = "permanent-delete"
@@ -219,16 +433,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
                 refreshStatusItemAppearance()
             }
         } else if let statusItem {
+            statusItem.menu = nil
             NSStatusBar.system.removeStatusItem(statusItem)
             self.statusItem = nil
+            self.statusMenu = nil
         }
     }
 
     private func configureStatusItem(_ item: NSStatusItem) {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.delegate = self
+        statusMenu = menu
+        item.menu = menu
+
         guard let button = item.button else { return }
-        button.target = self
-        button.action = #selector(handleStatusItemClick(_:))
-        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         button.toolTip = L("QuickDoc 正在运行")
         refreshStatusItemAppearance()
     }
@@ -249,18 +468,96 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         cachedStatusBarImage
     }
 
-    private func presentStatusMenu() {
-        guard let statusItem else { return }
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        guard menu === statusMenu else { return }
+        populateStatusMenu(menu)
+    }
 
-        let menu = NSMenu()
-        menu.autoenablesItems = false
+    private func populateStatusMenu(_ menu: NSMenu) {
+        settingsModel.refreshExtensionStatus()
+        menu.removeAllItems()
 
-        let openSettingsItem = NSMenuItem(title: L("打开设置"), action: #selector(openSettingsFromMenu(_:)), keyEquivalent: "")
-        openSettingsItem.target = self
-        menu.addItem(openSettingsItem)
+        // 1. Extension status indicator at top
+        if settingsModel.extensionStatus.isConfirmed {
+            let statusHeader = NSMenuItem(title: L("访达扩展已启用"), action: nil, keyEquivalent: "")
+            statusHeader.isEnabled = false
+            statusHeader.image = menuSymbolImage("checkmark.circle.fill", tint: .systemGreen)
+            menu.addItem(statusHeader)
+        } else {
+            let statusHeader = NSMenuItem(
+                title: L("访达扩展未启用，点击开启"),
+                action: #selector(openExtensionSettingsFromMenu(_:)),
+                keyEquivalent: ""
+            )
+            statusHeader.target = self
+            statusHeader.image = menuSymbolImage("exclamationmark.circle.fill", tint: .systemOrange)
+            menu.addItem(statusHeader)
+        }
+
         menu.addItem(.separator())
 
+        // 2. Primary entry
+        let openSettingsItem = NSMenuItem(title: L("打开设置"), action: #selector(openSettingsFromMenu(_:)), keyEquivalent: ",")
+        openSettingsItem.target = self
+        openSettingsItem.image = menuSymbolImage("gearshape")
+        menu.addItem(openSettingsItem)
+
+        menu.addItem(.separator())
+
+        // 3. Level-2 configuration submenus
+        menu.addItem(makeDisplayModeMenuItem())
+        menu.addItem(makeAppearanceModeMenuItem())
+        menu.addItem(makeFileTypesMenuItem())
+        menu.addItem(makeContextMenuFeaturesItem())
+
+        menu.addItem(.separator())
+
+        // 4. Level-1 one-shot startup toggles
+        let launchAtLoginItem = NSMenuItem(title: L("开机自启动"), action: #selector(toggleLaunchAtLogin(_:)), keyEquivalent: "")
+        launchAtLoginItem.target = self
+        launchAtLoginItem.state = settingsModel.launchAtLogin ? .on : .off
+        launchAtLoginItem.image = menuSymbolImage("power")
+        menu.addItem(launchAtLoginItem)
+
+        let silentLaunchAtLoginItem = NSMenuItem(title: L("静默启动"), action: #selector(toggleSilentLaunchAtLogin(_:)), keyEquivalent: "")
+        silentLaunchAtLoginItem.target = self
+        silentLaunchAtLoginItem.state = settingsModel.silentLaunchAtLogin ? .on : .off
+        silentLaunchAtLoginItem.isEnabled = settingsModel.launchAtLogin
+        silentLaunchAtLoginItem.image = menuSymbolImage("moon.fill")
+        menu.addItem(silentLaunchAtLoginItem)
+
+        menu.addItem(.separator())
+
+        // 5. Maintenance & updates
+        let finderItem = NSMenuItem(
+            title: settingsModel.isRestartingFinder ? L("正在重启访达...") : L("重启访达"),
+            action: #selector(restartFinderFromMenu(_:)),
+            keyEquivalent: ""
+        )
+        finderItem.target = self
+        finderItem.isEnabled = !settingsModel.isRestartingFinder
+        finderItem.image = menuSymbolImage("arrow.clockwise")
+        menu.addItem(finderItem)
+
+        let extensionItem = NSMenuItem(title: L("打开扩展设置"), action: #selector(openExtensionSettingsFromMenu(_:)), keyEquivalent: "")
+        extensionItem.target = self
+        extensionItem.image = menuSymbolImage("puzzlepiece.extension")
+        menu.addItem(extensionItem)
+
+        menu.addItem(makeSoftwareUpdateMenuItem())
+
+        menu.addItem(.separator())
+
+        // 6. Quit
+        let quitItem = NSMenuItem(title: L("退出 QuickDoc"), action: #selector(quitApplication(_:)), keyEquivalent: "q")
+        quitItem.target = self
+        quitItem.image = menuSymbolImage("power.circle")
+        menu.addItem(quitItem)
+    }
+
+    private func makeDisplayModeMenuItem() -> NSMenuItem {
         let displayModeItem = NSMenuItem(title: L("显示方式"), action: nil, keyEquivalent: "")
+        displayModeItem.image = menuSymbolImage("macwindow")
         let displayModeMenu = NSMenu()
         for mode in QuickDocDisplayMode.allCases {
             let item = NSMenuItem(title: mode.title, action: #selector(selectDisplayModeFromMenu(_:)), keyEquivalent: "")
@@ -270,112 +567,224 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             displayModeMenu.addItem(item)
         }
         displayModeItem.submenu = displayModeMenu
-        menu.addItem(displayModeItem)
+        return displayModeItem
+    }
 
+    private func makeAppearanceModeMenuItem() -> NSMenuItem {
+        let appearanceItem = NSMenuItem(title: L("外观"), action: nil, keyEquivalent: "")
+        appearanceItem.image = menuSymbolImage(settingsModel.appearanceMode.systemImage)
+        let appearanceMenu = NSMenu()
+        for mode in QuickDocAppearanceMode.allCases {
+            let item = NSMenuItem(title: mode.title, action: #selector(selectAppearanceModeFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = mode.rawValue
+            item.state = settingsModel.appearanceMode == mode ? .on : .off
+            item.image = menuSymbolImage(mode.systemImage)
+            appearanceMenu.addItem(item)
+        }
+        appearanceItem.submenu = appearanceMenu
+        return appearanceItem
+    }
+
+    private func makeFileTypesMenuItem() -> NSMenuItem {
         let fileTypesItem = NSMenuItem(title: L("新建文件类型"), action: nil, keyEquivalent: "")
+        fileTypesItem.image = menuSymbolImage("doc.badge.plus")
+
         let fileTypesMenu = NSMenu()
-        for type in quickDocFileTypes {
+        let orderedTypes = settingsModel.orderedBuiltInFileTypes
+        let customCount = settingsModel.customExtensions.count
+        let manageTitle = customCount > 0
+            ? LF("自定义类型与模板（%ld）...", customCount)
+            : L("自定义类型与模板...")
+
+        let submenuWidth = (orderedTypes.map(\.title) + [manageTitle])
+            .map { PersistentMenuToggleView.requiredWidth(for: $0, hasIcon: false) }
+            .max() ?? 200
+
+        for type in orderedTypes {
             fileTypesMenu.addItem(persistentToggleMenuItem(
                 title: type.title,
-                isOn: settingsModel.enabledFileTypes.contains(type.id)
+                isOn: settingsModel.enabledFileTypes.contains(type.id),
+                width: submenuWidth
             ) { [weak self] enabled in
                 self?.settingsModel.setFileType(type.id, enabled: enabled)
             })
         }
+
+        fileTypesMenu.addItem(.separator())
+        let manageItem = NSMenuItem(title: manageTitle, action: #selector(openFileTypesSettingsFromMenu(_:)), keyEquivalent: "")
+        manageItem.target = self
+        manageItem.image = menuSymbolImage("slider.horizontal.3")
+        fileTypesMenu.addItem(manageItem)
+
         fileTypesItem.submenu = fileTypesMenu
-        menu.addItem(fileTypesItem)
+        return fileTypesItem
+    }
 
-        let otherFeaturesItem = NSMenuItem(title: L("其他功能"), action: nil, keyEquivalent: "")
-        let otherFeaturesMenu = NSMenu()
+    private func makeContextMenuFeaturesItem() -> NSMenuItem {
+        let contextMenuItem = NSMenuItem(title: L("右键菜单"), action: nil, keyEquivalent: "")
+        contextMenuItem.image = menuSymbolImage("cursorarrow.click.2")
 
-        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+        let submenu = NSMenu()
+        let titles = [
+            L("终端直达"),
+            L("使用其他应用打开"),
+            L("路径复制"),
+            L("快捷操作"),
+            L("展开快捷操作"),
+            L("右键菜单显示图标"),
+            L("简化菜单名称")
+        ]
+        let submenuWidth = titles
+            .map { PersistentMenuToggleView.requiredWidth(for: $0, hasIcon: true) }
+            .max() ?? 210
+
+        submenu.addItem(persistentToggleMenuItem(
             title: L("终端直达"),
-            isOn: settingsModel.terminalDirectEnabled
+            symbolName: "terminal",
+            isOn: settingsModel.terminalDirectEnabled,
+            width: submenuWidth
         ) { [weak self] enabled in
             self?.settingsModel.terminalDirectEnabled = enabled
         })
 
-        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+        submenu.addItem(persistentToggleMenuItem(
             title: L("使用其他应用打开"),
-            isOn: settingsModel.openWithAppsEnabled
+            symbolName: "arrow.up.forward.app",
+            isOn: settingsModel.openWithAppsEnabled,
+            width: submenuWidth
         ) { [weak self] enabled in
             self?.settingsModel.openWithAppsEnabled = enabled
         })
 
-        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+        submenu.addItem(persistentToggleMenuItem(
             title: L("路径复制"),
-            isOn: settingsModel.pathCopyEnabled
+            symbolName: "doc.on.doc",
+            isOn: settingsModel.pathCopyEnabled,
+            width: submenuWidth
         ) { [weak self] enabled in
             self?.settingsModel.pathCopyEnabled = enabled
         })
 
-        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+        weak var expandQuickActionsView: PersistentMenuToggleView?
+        submenu.addItem(persistentToggleMenuItem(
             title: L("快捷操作"),
-            isOn: settingsModel.quickActionsEnabled
+            symbolName: "wrench.and.screwdriver",
+            isOn: settingsModel.quickActionsEnabled,
+            width: submenuWidth
         ) { [weak self] enabled in
             self?.settingsModel.quickActionsEnabled = enabled
+            expandQuickActionsView?.setEnabled(enabled)
         })
 
-        otherFeaturesMenu.addItem(persistentToggleMenuItem(
+        let expandItem = persistentToggleMenuItem(
             title: L("展开快捷操作"),
-            isOn: settingsModel.quickActionsExpanded
+            symbolName: "list.bullet",
+            isOn: settingsModel.quickActionsExpanded,
+            isEnabled: settingsModel.quickActionsEnabled,
+            width: submenuWidth
         ) { [weak self] enabled in
             self?.settingsModel.quickActionsExpanded = enabled
+        }
+        expandQuickActionsView = expandItem.view as? PersistentMenuToggleView
+        submenu.addItem(expandItem)
+
+        submenu.addItem(.separator())
+
+        submenu.addItem(persistentToggleMenuItem(
+            title: L("右键菜单显示图标"),
+            symbolName: "square.grid.2x2",
+            isOn: settingsModel.contextMenuIconsEnabled,
+            width: submenuWidth
+        ) { [weak self] enabled in
+            self?.settingsModel.contextMenuIconsEnabled = enabled
         })
 
-        otherFeaturesItem.submenu = otherFeaturesMenu
-        menu.addItem(otherFeaturesItem)
+        submenu.addItem(persistentToggleMenuItem(
+            title: L("简化菜单名称"),
+            symbolName: "textformat.abc",
+            isOn: settingsModel.simplifiedMenuNames,
+            width: submenuWidth
+        ) { [weak self] enabled in
+            self?.settingsModel.simplifiedMenuNames = enabled
+        })
 
-        let launchAtLoginItem = NSMenuItem(title: L("开机自启动"), action: #selector(toggleLaunchAtLogin(_:)), keyEquivalent: "")
-        launchAtLoginItem.target = self
-        launchAtLoginItem.state = settingsModel.launchAtLogin ? .on : .off
-        menu.addItem(launchAtLoginItem)
+        contextMenuItem.submenu = submenu
+        return contextMenuItem
+    }
 
-        let silentLaunchAtLoginItem = NSMenuItem(title: L("静默启动"), action: #selector(toggleSilentLaunchAtLogin(_:)), keyEquivalent: "")
-        silentLaunchAtLoginItem.target = self
-        silentLaunchAtLoginItem.state = settingsModel.silentLaunchAtLogin ? .on : .off
-        silentLaunchAtLoginItem.isEnabled = settingsModel.launchAtLogin
-        menu.addItem(silentLaunchAtLoginItem)
+    private func makeSoftwareUpdateMenuItem() -> NSMenuItem {
+        let title: String
+        let symbolName: String
+        switch settingsModel.softwareUpdateState {
+        case .idle, .failed:
+            title = L("检查更新")
+            symbolName = "arrow.down.circle"
+        case .checking:
+            title = L("正在检查")
+            symbolName = "arrow.down.circle"
+        case .downloading(let version), .verifying(let version):
+            title = LF("正在下载更新 v%@...", version)
+            symbolName = "arrow.down.circle"
+        case .ready(let version):
+            title = LF("安装更新 v%@...", version)
+            symbolName = "arrow.down.circle.fill"
+        case .preparing:
+            title = L("正在安装")
+            symbolName = "arrow.down.circle.fill"
+        }
 
-        menu.addItem(.separator())
+        let item = NSMenuItem(title: title, action: #selector(checkForUpdatesFromMenu(_:)), keyEquivalent: "")
+        item.target = self
+        item.image = menuSymbolImage(symbolName)
+        return item
+    }
 
-        let finderItem = NSMenuItem(title: L("重启访达"), action: #selector(restartFinderFromMenu(_:)), keyEquivalent: "")
-        finderItem.target = self
-        menu.addItem(finderItem)
+    private func menuSymbolImage(_ name: String, tint: NSColor? = nil) -> NSImage? {
+        if let tint {
+            let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .medium)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [tint]))
+            let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+                .withSymbolConfiguration(config)
+            image?.isTemplate = false
+            return image
+        }
 
-        let extensionItem = NSMenuItem(title: L("打开扩展设置"), action: #selector(openExtensionSettingsFromMenu(_:)), keyEquivalent: "")
-        extensionItem.target = self
-        menu.addItem(extensionItem)
-
-        menu.addItem(.separator())
-
-        let quitItem = NSMenuItem(title: L("退出 QuickDoc"), action: #selector(quitApplication(_:)), keyEquivalent: "")
-        quitItem.target = self
-        menu.addItem(quitItem)
-
-        statusItem.menu = menu
-        statusItem.button?.performClick(nil)
-        statusItem.menu = nil
+        let config = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+        let image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(config)
+        image?.isTemplate = true
+        return image
     }
 
     private func persistentToggleMenuItem(
         title: String,
+        symbolName: String? = nil,
         isOn: Bool,
+        isEnabled: Bool = true,
+        width: CGFloat,
         onToggle: @escaping (Bool) -> Void
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-        item.view = PersistentMenuToggleView(title: title, isOn: isOn, onToggle: onToggle)
+        item.view = PersistentMenuToggleView(
+            title: title,
+            symbolName: symbolName,
+            isOn: isOn,
+            isEnabled: isEnabled,
+            width: width,
+            onToggle: onToggle
+        )
         return item
-    }
-
-    @objc
-    private func handleStatusItemClick(_ sender: Any?) {
-        presentStatusMenu()
     }
 
     @objc
     private func openSettingsFromMenu(_ sender: Any?) {
         showMainWindow()
+    }
+
+    @objc
+    private func openFileTypesSettingsFromMenu(_ sender: Any?) {
+        showMainWindow(selecting: .fileTypes)
     }
 
     @objc
@@ -386,6 +795,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
 
         settingsModel.requestDisplayModeChange(mode)
+    }
+
+    @objc
+    private func selectAppearanceModeFromMenu(_ sender: NSMenuItem) {
+        guard let rawValue = sender.representedObject as? String,
+              let mode = QuickDocAppearanceMode(rawValue: rawValue) else {
+            return
+        }
+
+        settingsModel.setAppearanceMode(mode)
     }
 
     @objc
@@ -406,6 +825,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     @objc
     private func openExtensionSettingsFromMenu(_ sender: Any?) {
         settingsModel.openExtensionSettings()
+    }
+
+    @objc
+    private func checkForUpdatesFromMenu(_ sender: Any?) {
+        settingsModel.checkForSoftwareUpdate()
     }
 
     @objc

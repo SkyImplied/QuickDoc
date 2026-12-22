@@ -302,6 +302,34 @@ enum FinderMenuTargetPolicyTestRunner {
     )
     expect(
         FinderMenuTargetPolicy.pathCopyPlan(
+            selection: .usePaths(["\(external)/a.txt", "\(external)/b.txt", "\(external)/c.txt"]),
+            directory: .usePath(external)
+        ) == .copyPath("\(external)/a.txt\n\(external)/b.txt\n\(external)/c.txt"),
+        "多选文件时应按行复制全部选中项路径"
+    )
+    expect(
+        FinderMenuTargetPolicy.pathCopyPlan(
+            selection: .usePaths(["", "\(external)/a.txt", "\(external)/a.txt", "\(external)/SubFolder", ""]),
+            directory: .usePath(external)
+        ) == .copyPath("\(external)/a.txt\n\(external)/SubFolder"),
+        "多选复制路径时应跳过空路径与重复路径并保留顺序"
+    )
+    expect(
+        FinderMenuTargetPolicy.pathCopyPlan(
+            selection: .usePaths([""]),
+            directory: .usePath(external)
+        ) == .copyPath(external),
+        "选中路径全为空时应回退复制当前目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.pathCopyPlan(
+            selection: .usePaths([]),
+            directory: .usePath("")
+        ) == .cancel(.unresolved),
+        "没有选中项且目录路径为空时应取消"
+    )
+    expect(
+        FinderMenuTargetPolicy.pathCopyPlan(
             selection: .usePaths([]),
             directory: .cancel(.noWindow)
         ) == .cancel(.noWindow),

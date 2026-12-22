@@ -122,6 +122,7 @@ private struct FinderActionSelection {
 private struct StoredMenuActionContext {
     let origin: FinderMenuOrigin
     let rememberedDirectoryPath: String?
+    let rememberedSelectionPaths: [String]
 }
 
 private struct ToolbarFrontWindowSnapshot {
@@ -135,7 +136,7 @@ final class FinderSync: FIFinderSync {
     private var actionSelectionsByTag: [Int: FinderActionSelection] = [:]
     private var openWithActionsByTag: [Int: OpenWithMenuAction] = [:]
     private var nextActionSelectionTag = 10_000
-    private var menuActionContext = StoredMenuActionContext(origin: .other, rememberedDirectoryPath: nil)
+    private var menuActionContext = StoredMenuActionContext(origin: .other, rememberedDirectoryPath: nil, rememberedSelectionPaths: [])
     private lazy var menuIcon: NSImage = {
         if let image = Self.iconImage(named: "新建文件icon", size: NSSize(width: 18, height: 18)) {
             return image
@@ -487,9 +488,13 @@ final class FinderSync: FIFinderSync {
         openWithActionsByTag.removeAll()
         let origin = FinderMenuOrigin(menuKind)
         let rememberedDirectory = resolveMenuTargetDirectory(for: origin)
+        let rememberedSelectionPaths = origin == .items
+            ? finderSyncSelectedItemURLs().map(\.standardizedFileURL.path)
+            : []
         menuActionContext = StoredMenuActionContext(
             origin: origin,
-            rememberedDirectoryPath: rememberedDirectory?.standardizedFileURL.path
+            rememberedDirectoryPath: rememberedDirectory?.standardizedFileURL.path,
+            rememberedSelectionPaths: rememberedSelectionPaths
         )
 
         let actionItems = buildActionItems(menuKind: menuKind)
@@ -1445,12 +1450,18 @@ final class FinderSync: FIFinderSync {
     private func resolvePathCopy(context: StoredMenuActionContext) -> FinderPathCopyPlan {
         if context.origin == .toolbar {
             let snapshot = queryToolbarFrontWindow()
+            let currentDirectory: String?
+            if case .directory(let path) = snapshot.directory {
+                currentDirectory = path
+            } else {
+                currentDirectory = nil
+            }
             let selection = FinderMenuTargetPolicy.selectionForAction(
                 origin: .toolbar,
                 rememberedPaths: [],
                 liveSelection: snapshot.selection,
                 directory: snapshot.directory,
-                currentDirectoryPath: nil
+                currentDirectoryPath: currentDirectory
             )
             let directory = FinderMenuTargetPolicy.directoryForAction(
                 origin: .toolbar,
@@ -1462,7 +1473,7 @@ final class FinderSync: FIFinderSync {
 
         let selection = FinderMenuTargetPolicy.selectionForAction(
             origin: context.origin,
-            rememberedPaths: finderSyncSelectedItemURLs().map(\.standardizedFileURL.path),
+            rememberedPaths: context.rememberedSelectionPaths,
             liveSelection: .paths([]),
             directory: .failed,
             currentDirectoryPath: nil

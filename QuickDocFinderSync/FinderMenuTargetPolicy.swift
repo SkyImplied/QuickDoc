@@ -162,12 +162,16 @@ enum FinderMenuTargetPolicy {
         case .cancel(let reason):
             return .cancel(reason)
         case .usePaths(let paths):
-            if let first = paths.first, !first.isEmpty {
-                return .copyPath(first)
+            var seen = Set<String>()
+            let nonEmptyPaths = paths.filter { !$0.isEmpty && seen.insert($0).inserted }
+            if !nonEmptyPaths.isEmpty {
+                return .copyPath(nonEmptyPaths.joined(separator: "\n"))
             }
             switch directory {
-            case .usePath(let path):
+            case .usePath(let path) where !path.isEmpty:
                 return .copyPath(path)
+            case .usePath:
+                return .cancel(.unresolved)
             case .cancel(let reason):
                 return .cancel(reason)
             }
