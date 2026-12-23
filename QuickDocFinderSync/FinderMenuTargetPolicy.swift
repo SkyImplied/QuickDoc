@@ -178,6 +178,55 @@ enum FinderMenuTargetPolicy {
         }
     }
 
+    static func terminalDirectoryPath(
+        forItemAtPath path: String,
+        isDirectory: Bool,
+        isPackage: Bool
+    ) -> String? {
+        let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let url = URL(fileURLWithPath: trimmed).standardizedFileURL
+        if isDirectory && !isPackage {
+            return url.path
+        }
+        return url.deletingLastPathComponent().standardizedFileURL.path
+    }
+
+    static func terminalDirectoryPlan(
+        origin: FinderMenuOrigin,
+        selection: FinderSelectionActionPlan,
+        directory: FinderDirectoryActionPlan,
+        resolveItemDirectory: (String) -> String?
+    ) -> FinderDirectoryActionPlan {
+        switch origin {
+        case .container, .other:
+            return validDirectoryPlan(directory)
+        case .items, .toolbar:
+            switch selection {
+            case .cancel(let reason):
+                return .cancel(reason)
+            case .usePaths(let paths):
+                for path in paths where !path.isEmpty {
+                    if let resolved = resolveItemDirectory(path), !resolved.isEmpty {
+                        return .usePath(resolved)
+                    }
+                }
+                return validDirectoryPlan(directory)
+            }
+        }
+    }
+
+    private static func validDirectoryPlan(_ directory: FinderDirectoryActionPlan) -> FinderDirectoryActionPlan {
+        switch directory {
+        case .usePath(let path) where !path.isEmpty:
+            return .usePath(path)
+        case .usePath:
+            return .cancel(.unresolved)
+        case .cancel(let reason):
+            return .cancel(reason)
+        }
+    }
+
     static func userMessage(for reason: FinderDirectoryCancelReason, action: String) -> String {
         switch reason {
         case .noWindow:

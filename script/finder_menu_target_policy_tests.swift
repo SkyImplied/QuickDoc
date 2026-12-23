@@ -336,6 +336,151 @@ enum FinderMenuTargetPolicyTestRunner {
         "没有选中项且没有窗口时复制路径应取消"
     )
 
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPath(
+            forItemAtPath: "\(home)/Project/SubFolder",
+            isDirectory: true,
+            isPackage: false
+        ) == "\(home)/Project/SubFolder",
+        "选中普通文件夹时终端应直接进入该文件夹"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPath(
+            forItemAtPath: "\(home)/Project/SubFolder/README.md",
+            isDirectory: false,
+            isPackage: false
+        ) == "\(home)/Project/SubFolder",
+        "选中普通文件时终端应进入该文件所在目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPath(
+            forItemAtPath: "\(home)/Project/QuickDoc.app",
+            isDirectory: true,
+            isPackage: true
+        ) == "\(home)/Project",
+        "选中应用包等 package 时终端应进入其所在目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPath(
+            forItemAtPath: "   ",
+            isDirectory: true,
+            isPackage: false
+        ) == nil,
+        "空白路径不应解析出终端目录"
+    )
+
+    let mockTerminalItemResolver: (String) -> String? = { path in
+        switch path {
+        case "\(home)/Project/SubFolder", "\(external)/Album":
+            return FinderMenuTargetPolicy.terminalDirectoryPath(forItemAtPath: path, isDirectory: true, isPackage: false)
+        case "\(home)/Project/QuickDoc.app":
+            return FinderMenuTargetPolicy.terminalDirectoryPath(forItemAtPath: path, isDirectory: true, isPackage: true)
+        case "\(home)/Project/SubFolder/README.md", "\(external)/Album/photo.png":
+            return FinderMenuTargetPolicy.terminalDirectoryPath(forItemAtPath: path, isDirectory: false, isPackage: false)
+        default:
+            return nil
+        }
+    }
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .container,
+            selection: .usePaths(["\(home)/Project/SubFolder"]),
+            directory: .usePath("\(home)/Project"),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project"),
+        "文件夹空白处右键打开终端必须打开当前目录，忽略旧选中项"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/SubFolder"]),
+            directory: .usePath(home),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project/SubFolder"),
+        "右键选中文件夹打开终端应直接进入该文件夹"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/SubFolder/README.md"]),
+            directory: .usePath("\(home)/Project"),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project/SubFolder"),
+        "右键选中文件打开终端应进入该文件所在路径"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Project/QuickDoc.app"]),
+            directory: .usePath(home),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project"),
+        "右键选中包文件打开终端应进入其所在路径"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .items,
+            selection: .usePaths(["", "\(home)/Missing", "\(home)/Project/SubFolder/README.md", "\(home)/Project/SubFolder"]),
+            directory: .usePath(home),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project/SubFolder"),
+        "多选或含无效项时应使用首个有效选中项对应的目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .items,
+            selection: .usePaths(["\(home)/Missing"]),
+            directory: .usePath("\(home)/Project"),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(home)/Project"),
+        "选中项无法解析时应回退到当前目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .toolbar,
+            selection: .usePaths(["\(external)/Album"]),
+            directory: .usePath(external),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(external)/Album"),
+        "工具栏有选中文件夹时应进入该文件夹"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .toolbar,
+            selection: .usePaths(["\(external)/Album/photo.png"]),
+            directory: .usePath(external),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath("\(external)/Album"),
+        "工具栏有选中文件时应进入该文件所在目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .toolbar,
+            selection: .usePaths([]),
+            directory: .usePath(external),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .usePath(external),
+        "工具栏未选中项时应打开当前前置目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .toolbar,
+            selection: .cancel(.timeout),
+            directory: .usePath(home),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .cancel(.timeout),
+        "工具栏选择查询超时时不得退回打开主目录"
+    )
+    expect(
+        FinderMenuTargetPolicy.terminalDirectoryPlan(
+            origin: .container,
+            selection: .usePaths([]),
+            directory: .cancel(.unresolved),
+            resolveItemDirectory: mockTerminalItemResolver
+        ) == .cancel(.unresolved),
+        "空白处无法确定目录时打开终端应取消"
+    )
+
     expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: nil) == false, "缺少设置时“使用其他应用打开”必须默认关闭")
     expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: false) == false, "显式关闭时“使用其他应用打开”必须保持关闭")
     expect(FinderMenuTargetPolicy.openWithAppsEnabled(sharedValue: true), "显式开启时“使用其他应用打开”才打开")

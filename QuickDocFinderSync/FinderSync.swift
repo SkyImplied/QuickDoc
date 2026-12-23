@@ -1006,7 +1006,7 @@ final class FinderSync: FIFinderSync {
     @objc private func openInTerminal(_ sender: NSMenuItem) {
         performOnResolvedTarget { [weak self] context in
             guard let self else { return }
-            switch self.resolveDirectory(context: context) {
+            switch self.resolveTerminalDirectory(context: context) {
             case .cancel(let reason):
                 self.showError(message: FinderMenuTargetPolicy.userMessage(for: reason, action: L("打开终端")))
             case .usePath(let path):
@@ -1424,6 +1424,80 @@ final class FinderSync: FIFinderSync {
             diagnosticLog("Cancelled directory lookup: \(String(describing: reason))")
         }
         return plan
+    }
+
+    private func resolveTerminalDirectory(context: StoredMenuActionContext) -> FinderDirectoryActionPlan {
+        let plan: FinderDirectoryActionPlan
+        if context.origin == .toolbar {
+            let snapshot = queryToolbarFrontWindow()
+            let currentDirectory: String?
+            if case .directory(let path) = snapshot.directory {
+                currentDirectory = path
+            } else {
+                currentDirectory = nil
+            }
+            let selection = FinderMenuTargetPolicy.selectionForAction(
+                origin: .toolbar,
+                rememberedPaths: [],
+                liveSelection: snapshot.selection,
+                directory: snapshot.directory,
+                currentDirectoryPath: currentDirectory
+            )
+            let directory = FinderMenuTargetPolicy.directoryForAction(
+                origin: .toolbar,
+                rememberedPath: nil,
+                frontWindow: snapshot.directory
+            )
+            plan = FinderMenuTargetPolicy.terminalDirectoryPlan(
+                origin: .toolbar,
+                selection: selection,
+                directory: directory,
+                resolveItemDirectory: terminalDirectoryPath(forItemAtPath:)
+            )
+        } else {
+            let selection = FinderMenuTargetPolicy.selectionForAction(
+                origin: context.origin,
+                rememberedPaths: context.rememberedSelectionPaths,
+                liveSelection: .paths([]),
+                directory: .failed,
+                currentDirectoryPath: nil
+            )
+            let directory = FinderMenuTargetPolicy.directoryForAction(
+                origin: context.origin,
+                rememberedPath: context.rememberedDirectoryPath,
+                frontWindow: .failed
+            )
+            plan = FinderMenuTargetPolicy.terminalDirectoryPlan(
+                origin: context.origin,
+                selection: selection,
+                directory: directory,
+                resolveItemDirectory: terminalDirectoryPath(forItemAtPath:)
+            )
+        }
+
+        switch plan {
+        case .usePath(let path):
+            diagnosticLog("Resolved terminal directory: \(path)")
+        case .cancel(let reason):
+            diagnosticLog("Cancelled terminal directory lookup: \(String(describing: reason))")
+        }
+        return plan
+    }
+
+    private func terminalDirectoryPath(forItemAtPath path: String) -> String? {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) else {
+            return nil
+        }
+
+        let itemURL = URL(fileURLWithPath: path).standardizedFileURL
+        let isPackage = isDirectory.boolValue
+            && (try? itemURL.resolvingSymlinksInPath().resourceValues(forKeys: [.isPackageKey]).isPackage) == true
+        return FinderMenuTargetPolicy.terminalDirectoryPath(
+            forItemAtPath: itemURL.path,
+            isDirectory: isDirectory.boolValue,
+            isPackage: isPackage
+        )
     }
 
     private func resolvedSelectionURLs(
