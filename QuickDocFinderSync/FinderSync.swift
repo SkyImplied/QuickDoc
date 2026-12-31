@@ -415,15 +415,52 @@ final class FinderSync: FIFinderSync {
         FileDefinition(id: "md", title: "新建 Markdown 文件", baseName: "新建 Markdown 文件", pathExtension: "md"),
         FileDefinition(id: "docx", title: "新建 Word 文档", baseName: "新建 Word 文档", pathExtension: "docx", bundledTemplateExtension: "docx"),
         FileDefinition(id: "xlsx", title: "新建 Excel 表格", baseName: "新建 Excel 表格", pathExtension: "xlsx", bundledTemplateExtension: "xlsx"),
-        FileDefinition(id: "csv", title: "新建 CSV 表格", baseName: "新建 CSV 表格", pathExtension: "csv", text: "Column A,Column B\n"),
+        FileDefinition(id: "csv", title: "新建 CSV 表格", baseName: "新建 CSV 表格", pathExtension: "csv", text: "\u{FEFF}Column A,Column B\r\n"),
         FileDefinition(id: "pptx", title: "新建 PowerPoint 演示文稿", baseName: "新建 PowerPoint 演示文稿", pathExtension: "pptx", bundledTemplateExtension: "pptx"),
         FileDefinition(id: "json", title: "新建 JSON 文件", baseName: "新建 JSON 文件", pathExtension: "json", text: "{\n  \n}\n"),
         FileDefinition(id: "blank", title: "新建空白文件", baseName: "新建文件", pathExtension: nil),
         FileDefinition(id: "py", title: "新建 Python 文件", baseName: "新建 Python 文件", pathExtension: "py", text: "#!/usr/bin/env python3\n\n"),
-        FileDefinition(id: "html", title: "新建 HTML 文件", baseName: "新建 HTML 文件", pathExtension: "html", text: "<!doctype html>\n<html lang=\"zh-CN\">\n<head>\n  <meta charset=\"utf-8\">\n  <title></title>\n</head>\n<body>\n\n</body>\n</html>\n"),
+        FileDefinition(id: "html", title: "新建 HTML 文件", baseName: "新建 HTML 文件", pathExtension: "html", textProvider: FinderSync.defaultHTMLDocument),
         FileDefinition(id: "sh", title: "新建 Shell 文件", baseName: "新建 Shell 文件", pathExtension: "sh", text: "#!/usr/bin/env bash\n\n", shouldBeExecutable: true),
-        FileDefinition(id: "rtf", title: "新建 RTF 文件", baseName: "新建 RTF 文件", pathExtension: "rtf", text: "{\\rtf1\\ansi\\deff0\n}\n")
+        FileDefinition(
+            id: "rtf",
+            title: "新建 RTF 文件",
+            baseName: "新建 RTF 文件",
+            pathExtension: "rtf",
+            text: "{\\rtf1\\ansi\\ansicpg1252\\uc1\\deff0\n{\\fonttbl{\\f0\\fswiss\\fcharset0 Helvetica;}}\n{\\colortbl;\\red255\\green255\\blue255;}\n\\viewkind4\\uc1\\pard\\f0\\fs24 \n}\n"
+        )
     ]
+
+    private static func defaultHTMLDocument() -> String {
+        let lang = htmlLanguageTag(for: QuickDocLocalization.resolvedCode())
+        return """
+        <!DOCTYPE html>
+        <html lang="\(lang)">
+        <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title></title>
+        </head>
+        <body>
+
+        </body>
+        </html>
+
+        """
+    }
+
+    private static func htmlLanguageTag(for localizationCode: String) -> String {
+        switch localizationCode {
+        case "zh-Hans":
+            return "zh-CN"
+        case "zh-Hant":
+            return "zh-TW"
+        case "ja":
+            return "ja"
+        default:
+            return "en"
+        }
+    }
 
     private let defaultEnabledFileTypeIDs: Set<String> = ["txt", "md", "docx", "xlsx", "csv", "pptx", "json", "blank"]
 
@@ -1976,6 +2013,7 @@ private final class FileDefinition: NSObject {
     private let bundledTemplateExtension: String?
     private let templateFileURL: URL?
     private let text: String?
+    private let textProvider: (() -> String)?
     let shouldBeExecutable: Bool
 
     init(
@@ -1986,6 +2024,7 @@ private final class FileDefinition: NSObject {
         bundledTemplateExtension: String? = nil,
         templateFileURL: URL? = nil,
         text: String? = nil,
+        textProvider: (() -> String)? = nil,
         shouldBeExecutable: Bool = false
     ) {
         self.id = id
@@ -1995,6 +2034,7 @@ private final class FileDefinition: NSObject {
         self.bundledTemplateExtension = bundledTemplateExtension
         self.templateFileURL = templateFileURL
         self.text = text
+        self.textProvider = textProvider
         self.shouldBeExecutable = shouldBeExecutable
     }
 
@@ -2010,6 +2050,7 @@ private final class FileDefinition: NSObject {
             return try Data(contentsOf: url)
         }
 
-        return text?.data(using: .utf8) ?? Data()
+        let resolvedText = textProvider?() ?? text
+        return resolvedText?.data(using: .utf8) ?? Data()
     }
 }

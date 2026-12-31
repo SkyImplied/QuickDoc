@@ -3,10 +3,10 @@
   <h1>QuickDoc</h1>
   <p>Finder の右クリックメニューとツールバーから一般的なファイルを直接作成できます。</p>
   <p>
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.8.9"><img src="https://img.shields.io/badge/version-v1.8.9-blue" alt="バージョン v1.8.9"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.9.0"><img src="https://img.shields.io/badge/version-v1.9.0-blue" alt="バージョン v1.9.0"></a>
     <img src="https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey?logo=apple" alt="プラットフォーム macOS 26+">
     <img src="https://img.shields.io/badge/built%20with-Swift-F05138?logo=swift&logoColor=white" alt="Swift で開発">
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.8.9/QuickDoc-1.8.9.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="DMG をダウンロード"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.9.0/QuickDoc-1.9.0.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="DMG をダウンロード"></a>
     <a href="https://github.com/SkyImplied/QuickDoc/releases"><img src="https://img.shields.io/github/downloads/SkyImplied/QuickDoc/total?label=downloads" alt="ダウンロード数"></a>
   </p>
   <p>
@@ -47,6 +47,11 @@
 </p>
 
 QuickDoc は macOS の Finder Sync 拡張機能を活用したユーティリティです。Finder のコンテキストメニューに実用的な「新建文件」サブメニューを追加します。v1.3 以降では Finder のツールバーにも QuickDoc を追加でき、ツールバーから直接ファイルを作成できます。
+
+## v1.9.0 の新機能
+
+1. コンテキストメニューの内蔵ファイル形式を最新フォーマットへアップグレードしました（#29 修正）：Word（`.docx`）を最新の Microsoft 365 形式（`compatibilityMode="15"`・Aptos Office テーマ）へ更新し互換モードを解消、Excel（`.xlsx`）・PowerPoint（`.pptx`）も最新の Aptos テーマと 11 種類の標準スライドレイアウトに対応、CSV・HTML・RTF もそれぞれ UTF-8 BOM 付き RFC 4180、モダン HTML5、RTF 1.9.1 ヘッダーへ更新しました。
+2. アプリ内アップデート確認の信頼性を改善しました：GitHub API のレート制限時に Releases ページからチェックサムをフォールバック取得し、分かりやすい多言語エラーメッセージを表示します。
 
 ## v1.8.9 の新機能
 

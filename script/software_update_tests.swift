@@ -436,6 +436,116 @@ struct SoftwareUpdateTestRunner {
                 ),
                 "本地调试产物目录不被误判为 Homebrew 安装"
             )
+
+            let dmgDigest = "sha256:" + String(repeating: "1a", count: 32)
+            let zipDigest = "sha256:" + String(repeating: "2b", count: 32)
+            let expandedAssetsHTML = """
+            <ul>
+              <li class="Box-row">
+                <a href="/SkyImplied/QuickDoc/releases/download/v1.8.9/QuickDoc-1.8.9.dmg">
+                  <span>QuickDoc-1.8.9.dmg</span>
+                </a>
+                <span class="Truncate-text">\(dmgDigest.uppercased())</span>
+                <clipboard-copy aria-label="Copy to clipboard digest for QuickDoc-1.8.9.dmg" value="\(dmgDigest)"></clipboard-copy>
+              </li>
+              <li class="Box-row">
+                <a href="/SkyImplied/QuickDoc/releases/download/v1.8.9/QuickDoc-1.8.9.zip">
+                  <span>QuickDoc-1.8.9.zip</span>
+                </a>
+                <span class="Truncate-text">\(zipDigest)</span>
+                <clipboard-copy aria-label="Copy to clipboard digest for QuickDoc-1.8.9.zip" value="\(zipDigest)"></clipboard-copy>
+              </li>
+              <li class="Box-row">
+                <a href="/SkyImplied/QuickDoc/releases/download/v1.8.9/QuickDoc-conflict.zip">conflict</a>
+                <span>\(dmgDigest)</span>
+                <span>\(zipDigest)</span>
+              </li>
+            </ul>
+            """
+            expect(
+                SoftwareUpdateReleaseParser.extractAssetDigest(
+                    fromExpandedAssetsHTML: expandedAssetsHTML,
+                    assetName: "QuickDoc-1.8.9.zip"
+                ) == zipDigest,
+                "expanded_assets 页面应精确提取对应 ZIP 的 sha256 校验值"
+            )
+            expect(
+                SoftwareUpdateReleaseParser.extractAssetDigest(
+                    fromExpandedAssetsHTML: expandedAssetsHTML,
+                    assetName: "quickdoc-1.8.9.dmg"
+                ) == dmgDigest,
+                "expanded_assets 提取应大小写不敏感并规范为小写 sha256"
+            )
+            expect(
+                SoftwareUpdateReleaseParser.extractAssetDigest(
+                    fromExpandedAssetsHTML: expandedAssetsHTML,
+                    assetName: "QuickDoc-9.9.9.zip"
+                ) == nil,
+                "找不到目标资产时不得借用其他文件的校验值"
+            )
+            expect(
+                SoftwareUpdateReleaseParser.extractAssetDigest(
+                    fromExpandedAssetsHTML: expandedAssetsHTML,
+                    assetName: "QuickDoc-conflict.zip"
+                ) == nil,
+                "同一区块出现多个不同校验值时必须拒绝"
+            )
+            let clipboardOnlyHTML = """
+            <div><clipboard-copy aria-label="Copy to clipboard digest for QuickDoc-1.8.9.zip" value="\(zipDigest)"></clipboard-copy></div>
+            """
+            expect(
+                SoftwareUpdateReleaseParser.extractAssetDigest(
+                    fromExpandedAssetsHTML: clipboardOnlyHTML,
+                    assetName: "QuickDoc-1.8.9.zip"
+                ) == zipDigest,
+                "无 li 包裹时应能通过 clipboard-copy 兜底提取校验值"
+            )
+
+            let apiURL = URL(string: "https://api.github.com/repos/SkyImplied/QuickDoc/releases/latest")!
+            let rateLimitHeaderResponse = HTTPURLResponse(
+                url: apiURL,
+                statusCode: 403,
+                httpVersion: "HTTP/2",
+                headerFields: ["x-ratelimit-remaining": "0"]
+            )!
+            expect(
+                SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(rateLimitHeaderResponse, data: Data()),
+                "403 且 x-ratelimit-remaining 为 0 时应识别为 API 限流"
+            )
+            let rateLimitBodyResponse = HTTPURLResponse(
+                url: apiURL,
+                statusCode: 403,
+                httpVersion: "HTTP/2",
+                headerFields: nil
+            )!
+            expect(
+                SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(
+                    rateLimitBodyResponse,
+                    data: Data("{\"message\":\"API rate limit exceeded\"}".utf8)
+                ),
+                "403 且响应体包含 rate limit 时应识别为 API 限流"
+            )
+            let tooManyRequestsResponse = HTTPURLResponse(
+                url: apiURL,
+                statusCode: 429,
+                httpVersion: "HTTP/2",
+                headerFields: nil
+            )!
+            expect(
+                SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(tooManyRequestsResponse, data: Data()),
+                "429 应识别为 API 限流"
+            )
+            expect(
+                !SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(
+                    rateLimitBodyResponse,
+                    data: Data("{\"message\":\"Forbidden\"}".utf8)
+                ),
+                "普通 403 不应误判为 API 限流"
+            )
+            expect(
+                SoftwareUpdateError.apiRateLimited.errorDescription != SoftwareUpdateError.missingDigest.errorDescription,
+                "API 限流错误提示必须与缺失校验值提示区分开"
+            )
         } catch {
             expect(false, "隔离测试没有跑完：\(error.localizedDescription)")
         }

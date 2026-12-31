@@ -170,8 +170,102 @@ struct TerminalApplicationOption: Identifiable, Equatable {
     }
 }
 
+enum SoftwareUpdateReleaseParser {
+    static func normalizedDigest(_ raw: String?) -> String? {
+        guard let raw else { return nil }
+        let expected = raw.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard expected.hasPrefix("sha256:") else { return nil }
+        let hex = String(expected.dropFirst("sha256:".count))
+        guard hex.count == 64, hex.allSatisfy(\.isHexDigit) else { return nil }
+        return expected
+    }
+
+    static func isGitHubRateLimitResponse(_ response: HTTPURLResponse, data: Data) -> Bool {
+        if response.statusCode == 429 {
+            return true
+        }
+        guard response.statusCode == 403 else {
+            return false
+        }
+        if response.value(forHTTPHeaderField: "x-ratelimit-remaining")?
+            .trimmingCharacters(in: .whitespacesAndNewlines) == "0" {
+            return true
+        }
+        if let body = String(data: data, encoding: .utf8),
+           body.localizedCaseInsensitiveContains("rate limit") {
+            return true
+        }
+        return false
+    }
+
+    static func extractAssetDigest(fromExpandedAssetsHTML html: String, assetName: String) -> String? {
+        let trimmedAsset = assetName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedAsset.isEmpty else { return nil }
+
+        let escapedName = NSRegularExpression.escapedPattern(for: trimmedAsset)
+        let hrefPattern = "/releases/download/[^\"'\\s/]+/\(escapedName)(?:[\"'?#]|$)"
+        let ariaLabelPattern = "aria-label=\"Copy to clipboard digest for \(escapedName)\""
+        let digestPattern = "sha256:[0-9a-fA-F]{64}"
+
+        guard let liRegex = try? NSRegularExpression(
+            pattern: "<li\\b[^>]*>.*?</li>",
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        ),
+              let hrefRegex = try? NSRegularExpression(pattern: hrefPattern, options: [.caseInsensitive]),
+              let ariaRegex = try? NSRegularExpression(pattern: ariaLabelPattern, options: [.caseInsensitive]),
+              let digestRegex = try? NSRegularExpression(pattern: digestPattern, options: [.caseInsensitive]) else {
+            return nil
+        }
+
+        let fullRange = NSRange(html.startIndex..<html.endIndex, in: html)
+        for match in liRegex.matches(in: html, range: fullRange) {
+            guard let blockRange = Range(match.range, in: html) else { continue }
+            let block = String(html[blockRange])
+            let blockNSRange = NSRange(block.startIndex..<block.endIndex, in: block)
+            let matchesAsset = hrefRegex.firstMatch(in: block, range: blockNSRange) != nil
+                || ariaRegex.firstMatch(in: block, range: blockNSRange) != nil
+            guard matchesAsset else { continue }
+
+            let digests = Set(
+                digestRegex.matches(in: block, range: blockNSRange).compactMap { digestMatch -> String? in
+                    guard let range = Range(digestMatch.range, in: block) else { return nil }
+                    return normalizedDigest(String(block[range]))
+                }
+            )
+            if digests.count == 1, let digest = digests.first {
+                return digest
+            }
+            return nil
+        }
+
+        if let clipboardRegex = try? NSRegularExpression(
+            pattern: "<clipboard-copy\\b[^>]*>",
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        ) {
+            for match in clipboardRegex.matches(in: html, range: fullRange) {
+                guard let tagRange = Range(match.range, in: html) else { continue }
+                let tag = String(html[tagRange])
+                let tagNSRange = NSRange(tag.startIndex..<tag.endIndex, in: tag)
+                guard ariaRegex.firstMatch(in: tag, range: tagNSRange) != nil else { continue }
+                let digests = Set(
+                    digestRegex.matches(in: tag, range: tagNSRange).compactMap { digestMatch -> String? in
+                        guard let range = Range(digestMatch.range, in: tag) else { return nil }
+                        return normalizedDigest(String(tag[range]))
+                    }
+                )
+                if digests.count == 1, let digest = digests.first {
+                    return digest
+                }
+            }
+        }
+
+        return nil
+    }
+}
+
 enum SoftwareUpdateError: LocalizedError {
     case invalidReleaseResponse
+    case apiRateLimited
     case invalidReleaseVersion(String)
     case missingZipAsset
     case invalidDownloadURL
@@ -192,6 +286,8 @@ enum SoftwareUpdateError: LocalizedError {
         switch self {
         case .invalidReleaseResponse:
             return L("更新服务器返回了无法识别的数据，请稍后重试。")
+        case .apiRateLimited:
+            return L("GitHub API 请求频率受限（常见于共享代理 IP），请切换网络节点或稍后重试，也可前往 GitHub Releases 手动下载更新。")
         case let .invalidReleaseVersion(version):
             return LF("无法识别最新版本号：%@。", version)
         case .missingZipAsset:

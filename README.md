@@ -3,10 +3,10 @@
   <h1>QuickDoc</h1>
   <p>Create common files directly from Finder's right-click menu and toolbar.</p>
   <p>
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.8.9"><img src="https://img.shields.io/badge/version-v1.8.9-blue" alt="Version v1.8.9"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/tag/v1.9.0"><img src="https://img.shields.io/badge/version-v1.9.0-blue" alt="Version v1.9.0"></a>
     <img src="https://img.shields.io/badge/platform-macOS%2026%2B-lightgrey?logo=apple" alt="Platform macOS 26+">
     <img src="https://img.shields.io/badge/built%20with-Swift-F05138?logo=swift&logoColor=white" alt="Built with Swift">
-    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.8.9/QuickDoc-1.8.9.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="Download DMG"></a>
+    <a href="https://github.com/SkyImplied/QuickDoc/releases/download/v1.9.0/QuickDoc-1.9.0.dmg"><img src="https://img.shields.io/badge/download-DMG-brightgreen?logo=apple&logoColor=white" alt="Download DMG"></a>
     <a href="https://github.com/SkyImplied/QuickDoc/releases"><img src="https://img.shields.io/github/downloads/SkyImplied/QuickDoc/total?label=downloads" alt="Downloads"></a>
   </p>
   <p>
@@ -47,6 +47,11 @@
 </p>
 
 QuickDoc is a macOS utility built around a Finder Sync extension. It adds a practical `New File` submenu to Finder's context menu, and since v1.3 it also supports adding QuickDoc to the Finder toolbar so file creation can be invoked directly from the toolbar.
+
+## What's New in v1.9.0
+
+- Upgraded built-in context menu file types to modern formats (#29): Word (`.docx`) now opens natively in modern Microsoft 365 format (`compatibilityMode="15"`, Aptos Office Theme) without Compatibility Mode; Excel (`.xlsx`) and PowerPoint (`.pptx`) upgraded to Microsoft 365 formats with Aptos theme and all 11 standard slide layouts; CSV, HTML, and RTF updated to UTF-8 BOM RFC 4180, modern HTML5 (`viewport` + dynamic `lang`), and full RTF 1.9.1 headers.
+- Improved in-app update reliability with HTML fallback digest parsing when the GitHub API is rate-limited, plus clearer localized rate-limit messages.
 
 ## What's New in v1.8.9
 

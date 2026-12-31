@@ -180,6 +180,7 @@ ROWS = [
     ("已下载 v%@，正在校验并准备替换当前版本...", "Downloaded v%@. Checking it and preparing to replace this copy…", "已下載 v%@，正在驗證並準備取代目前版本…", "v%@ をダウンロードしました。検証して、現在のバージョンを置き換える準備をしています…"),
     ("未安装", "Not installed", "未安裝", "未インストール"),
     ("更新服务器返回了无法识别的数据，请稍后重试。", "The update server returned data QuickDoc could not read. Try again later.", "更新伺服器傳回了無法辨識的資料，請稍後再試。", "アップデートサーバーが解釈できないデータを返しました。あとでもう一度試してください。"),
+    ("GitHub API 请求频率受限（常见于共享代理 IP），请切换网络节点或稍后重试，也可前往 GitHub Releases 手动下载更新。", "GitHub API rate limit exceeded (common on shared proxy IPs). Switch network nodes or try again later, or download the update manually from GitHub Releases.", "GitHub API 請求頻率受限（常見於共用代理 IP），請切換網路節點或稍後重試，也可前往 GitHub Releases 手動下載更新。", "GitHub API のレート制限に達しました（共有プロキシ IP で発生しやすくなります）。ネットワークノードを切り替えるか、しばらくしてから再試行するか、GitHub Releases から手動でダウンロードしてください。"),
     ("无法识别最新版本号：%@。", "Couldn’t read the latest version number: %@.", "無法辨識最新版本號：%@。", "最新バージョン番号を読み取れません：%@。"),
     ("最新版本中没有找到 QuickDoc ZIP 安装包。", "The latest release does not include a QuickDoc ZIP package.", "最新版本中找不到 QuickDoc ZIP 安裝套件。", "最新バージョンに QuickDoc の ZIP パッケージがありません。"),
     ("更新包下载地址不符合预期，已停止更新。", "The download address was not the expected QuickDoc package, so the update stopped.", "更新套件的下載位址不符合預期，已停止更新。", "ダウンロード先が想定したパッケージではなかったため、アップデートを中止しました。"),

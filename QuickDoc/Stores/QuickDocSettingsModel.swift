@@ -1128,7 +1128,7 @@ final class QuickDocSettingsModel: ObservableObject {
         do {
             return try await fetchLatestReleaseFromAPI()
         } catch {
-            return try await fetchLatestReleaseFromRedirect()
+            return try await fetchLatestReleaseFromRedirect(apiFailure: error)
         }
     }
 
@@ -1138,8 +1138,13 @@ final class QuickDocSettingsModel: ObservableObject {
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode) else {
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw SoftwareUpdateError.invalidReleaseResponse
+        }
+        if SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(httpResponse, data: data) {
+            throw SoftwareUpdateError.apiRateLimited
+        }
+        guard (200..<300).contains(httpResponse.statusCode) else {
             throw SoftwareUpdateError.invalidReleaseResponse
         }
 
@@ -1159,7 +1164,7 @@ final class QuickDocSettingsModel: ObservableObject {
         )
     }
 
-    private func fetchLatestReleaseFromRedirect() async throws -> GitHubRelease {
+    private func fetchLatestReleaseFromRedirect(apiFailure: Error) async throws -> GitHubRelease {
         var request = URLRequest(url: Self.latestReleaseURL)
         request.setValue("QuickDoc/\(appVersion)", forHTTPHeaderField: "User-Agent")
 
@@ -1169,6 +1174,9 @@ final class QuickDocSettingsModel: ObservableObject {
               let resolvedURL = httpResponse.url,
               resolvedURL.host == "github.com",
               resolvedURL.path.contains("/SkyImplied/QuickDoc/releases/tag/") else {
+            if let updateError = apiFailure as? SoftwareUpdateError, case .apiRateLimited = updateError {
+                throw SoftwareUpdateError.apiRateLimited
+            }
             throw SoftwareUpdateError.invalidReleaseResponse
         }
 
@@ -1180,32 +1188,72 @@ final class QuickDocSettingsModel: ObservableObject {
             throw SoftwareUpdateError.invalidReleaseVersion(tagName)
         }
 
-        let digest = try await fetchReleaseDigest(tagName: tagName, assetName: "QuickDoc-\(version).zip")
+        guard Self.isVersion(version, newerThan: appVersion) else {
+            return GitHubRelease(tagName: tagName, body: "", assets: [])
+        }
+
+        let assetName = "QuickDoc-\(version).zip"
+        let digest = try await fetchReleaseDigest(tagName: tagName, assetName: assetName, apiFailure: apiFailure)
         return GitHubRelease(
             tagName: tagName,
             body: "",
-            assets: [GitHubReleaseAsset(name: "QuickDoc-\(version).zip", downloadURL: downloadURL, digest: digest)]
+            assets: [GitHubReleaseAsset(name: assetName, downloadURL: downloadURL, digest: digest)]
         )
     }
 
-    private func fetchReleaseDigest(tagName: String, assetName: String) async throws -> String {
+    private func fetchReleaseDigest(tagName: String, assetName: String, apiFailure: Error) async throws -> String {
+        if let expandedDigest = try? await fetchReleaseDigestFromExpandedAssets(tagName: tagName, assetName: assetName) {
+            return expandedDigest
+        }
+
+        if let updateError = apiFailure as? SoftwareUpdateError, case .apiRateLimited = updateError {
+            throw SoftwareUpdateError.apiRateLimited
+        }
+
+        return try await fetchReleaseDigestFromAPI(tagName: tagName, assetName: assetName)
+    }
+
+    private func fetchReleaseDigestFromExpandedAssets(tagName: String, assetName: String) async throws -> String? {
+        guard let url = URL(string: "https://github.com/SkyImplied/QuickDoc/releases/expanded_assets/\(tagName)") else {
+            return nil
+        }
+        var request = URLRequest(url: url)
+        request.setValue("QuickDoc/\(appVersion)", forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html", forHTTPHeaderField: "Accept")
+
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse,
+              (200..<300).contains(httpResponse.statusCode),
+              let html = String(data: data, encoding: .utf8) else {
+            return nil
+        }
+
+        return SoftwareUpdateReleaseParser.extractAssetDigest(fromExpandedAssetsHTML: html, assetName: assetName)
+    }
+
+    private func fetchReleaseDigestFromAPI(tagName: String, assetName: String) async throws -> String {
         guard let url = URL(string: "https://api.github.com/repos/SkyImplied/QuickDoc/releases/tags/\(tagName)") else {
-            throw SoftwareUpdateError.missingDigest
+            throw SoftwareUpdateError.invalidReleaseResponse
         }
         var request = URLRequest(url: url)
         request.setValue("QuickDoc/\(appVersion)", forHTTPHeaderField: "User-Agent")
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         let (data, response) = try await URLSession.shared.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse,
-              (200..<300).contains(httpResponse.statusCode),
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw SoftwareUpdateError.invalidReleaseResponse
+        }
+        if SoftwareUpdateReleaseParser.isGitHubRateLimitResponse(httpResponse, data: data) {
+            throw SoftwareUpdateError.apiRateLimited
+        }
+        guard (200..<300).contains(httpResponse.statusCode),
               let payload = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let assets = payload["assets"] as? [[String: Any]] else {
-            throw SoftwareUpdateError.missingDigest
+            throw SoftwareUpdateError.invalidReleaseResponse
         }
-        let digest = assets.first {
+        let rawDigest = assets.first {
             ($0["name"] as? String)?.caseInsensitiveCompare(assetName) == .orderedSame
         }?["digest"] as? String
-        guard let digest, !digest.isEmpty else {
+        guard let digest = SoftwareUpdateReleaseParser.normalizedDigest(rawDigest) else {
             throw SoftwareUpdateError.missingDigest
         }
         return digest
