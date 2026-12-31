@@ -11,11 +11,17 @@ enum QuickDocLocalization {
     static let loginItemBundleIdentifier = "com.skyimplied.QuickDoc.LoginItem"
 
     /// Preview and tests set this in memory. It is never written to preferences.
-    static var previewOverride: String?
+    static var previewOverride: String? {
+        didSet {
+            invalidateResolvedCodeCache()
+        }
+    }
 
     private static var storedChoice: StoredChoice?
     private static var didLoadStoredChoice = false
     private static var tables: [String: [String: String]]?
+    private static var cachedResolvedCode: String?
+    private static var cachedPreferredLanguages: [String]?
     private static let lock = NSLock()
 
     private enum StoredChoice {
@@ -39,7 +45,23 @@ enum QuickDocLocalization {
     }
 
     static func resolvedCode() -> String {
-        resolvedCode(preferredLanguages: Locale.preferredLanguages)
+        let preferredLanguages = Locale.preferredLanguages
+        lock.lock()
+        defer { lock.unlock() }
+        if let cachedResolvedCode, cachedPreferredLanguages == preferredLanguages {
+            return cachedResolvedCode
+        }
+        let code = resolvedCode(preferredLanguages: preferredLanguages)
+        cachedResolvedCode = code
+        cachedPreferredLanguages = preferredLanguages
+        return code
+    }
+
+    private static func invalidateResolvedCodeCache() {
+        lock.lock()
+        cachedResolvedCode = nil
+        cachedPreferredLanguages = nil
+        lock.unlock()
     }
 
     static func resolvedCode(preferredLanguages: [String]) -> String {
@@ -72,6 +94,7 @@ enum QuickDocLocalization {
             storedChoice = .system
         }
         didLoadStoredChoice = true
+        invalidateResolvedCodeCache()
         persist(code)
         NotificationCenter.default.post(name: .quickDocLanguageDidChange, object: nil)
     }
@@ -184,11 +207,13 @@ enum QuickDocLocalization {
         preferencesDomainOverride = domain
         storedChoice = nil
         didLoadStoredChoice = false
+        invalidateResolvedCodeCache()
     }
 
     static func reloadStoredChoiceForTesting() {
         storedChoice = nil
         didLoadStoredChoice = false
+        invalidateResolvedCodeCache()
         loadStoredChoiceIfNeeded()
     }
 
@@ -203,6 +228,7 @@ enum QuickDocLocalization {
         preferencesDomainOverride = nil
         storedChoice = nil
         didLoadStoredChoice = false
+        invalidateResolvedCodeCache()
     }
 
     private static func preferenceDomains() -> [String] {
